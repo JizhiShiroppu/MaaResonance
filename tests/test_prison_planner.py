@@ -394,6 +394,23 @@ class PrisonPlannerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sync_tool.sync_bwiki_prison_catalog(delay_seconds=0.5)
 
+    def test_prison_and_island_imports_do_not_load_growth_planner(self) -> None:
+        import subprocess
+        import sys
+
+        script = (
+            "import sys; "
+            f"sys.path.insert(0, {str(REPO_ROOT)!r}); "
+            "import maa_resonance.logic.planning.prison_planner; "
+            "import maa_resonance.logic.planning.prison_scanner; "
+            "import maa_resonance.logic.planning.report_html; "
+            "import maa_resonance.logic.planning.island_planner; "
+            "import maa_resonance.logic.planning.island_scanner; "
+            "assert 'maa_resonance.logic.planning.growth_planner' not in sys.modules, list(sys.modules)"
+        )
+        proc = subprocess.run([sys.executable, "-c", script], cwd=str(REPO_ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,6 @@ import html
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
-from maa_resonance.logic.planning.growth_planner import GrowthPlanReport
 from maa_resonance.logic.planning.prison_executor import (
     PrisonActionStep,
     PrisonExecutionPlan,
@@ -158,7 +157,7 @@ def _fallback_preview_columns(
 
 def format_planning_report_html(
     prison_report: PrisonPlanReport,
-    growth_report: Optional[GrowthPlanReport] = None,
+    growth_report: Any = None,
     *,
     execution_plan: Optional[PrisonExecutionPlan] = None,
     run_receipt: Optional[PrisonRunReceipt] = None,

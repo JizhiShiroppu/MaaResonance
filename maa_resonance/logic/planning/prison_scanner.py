@@ -7,7 +7,6 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 
 from maa_resonance.logic.planning.account_snapshot import PrisonOrder
 from maa_resonance.logic.planning.catalogs import load_prison_strategy_catalog
-from maa_resonance.logic.planning.growth_planner import GrowthPlanReport
 from maa_resonance.logic.planning.prison_executor import PrisonExecutionPlan, PrisonRunReceipt
 from maa_resonance.logic.planning.prison_planner import PrisonPlanReport
 
@@ -1040,7 +1039,7 @@ def _fallback_produce_targets(prison_report: PrisonPlanReport) -> list[str]:
 
 def format_mxu_plain_summary(
     prison_report: PrisonPlanReport,
-    growth_report: Optional[GrowthPlanReport | Path] = None,
+    growth_report: Any = None,
     report_path: Optional[Path] = None,
     *,
     execution_plan: Optional[PrisonExecutionPlan] = None,

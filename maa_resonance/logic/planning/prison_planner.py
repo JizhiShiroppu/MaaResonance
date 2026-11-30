@@ -11,7 +11,6 @@ from maa_resonance.logic.planning.account_snapshot import (
     PurchaseOffer,
 )
 from maa_resonance.logic.planning.catalogs import (
-    load_growth_stages_catalog,
     load_prison_strategy_catalog,
     normalize_purchase_item_name,
 )
@@ -726,9 +725,15 @@ def _build_guarded_huashi_actions(
 
 def _build_prisoner_recommendations(
     prison: PrisonSnapshot,
-    growth_catalog: dict[str, Any],
+    strategy_catalog: dict[str, Any],
+    growth_catalog: Optional[dict[str, Any]] = None,
 ) -> List[str]:
-    stages = growth_catalog.get("stages") if isinstance(growth_catalog.get("stages"), list) else []
+    if isinstance(growth_catalog, dict) and isinstance(growth_catalog.get("stages"), list):
+        stages = growth_catalog["stages"]
+    elif isinstance(strategy_catalog.get("prisoner_farming_stages"), list):
+        stages = strategy_catalog["prisoner_farming_stages"]
+    else:
+        stages = []
     need_note = (
         f"当前在监囚犯 {prison.prisoners_current}/{prison.prisoners_capacity}，尚缺工位 {max(0, prison.prisoners_capacity - prison.prisoners_current)} 名："
         if prison.prisoners_capacity > 0 and prison.prisoners_current < prison.prisoners_capacity
@@ -754,7 +759,6 @@ def plan_prison(
     """根据统一账号快照与策略目录生成整顿中心零消费规划报告。"""
     opts = options or PrisonPlanOptions()
     strategy = strategy_catalog if isinstance(strategy_catalog, dict) else load_prison_strategy_catalog()
-    growth = growth_catalog if isinstance(growth_catalog, dict) else load_growth_stages_catalog()
     thresholds = strategy.get("thresholds") if isinstance(strategy.get("thresholds"), dict) else {}
 
     prison = snapshot.prison
@@ -855,7 +859,7 @@ def plan_prison(
         purchase_decisions=purchase_decisions,
         shop_decisions=shop_decisions,
         production_advice=production_advice,
-        prisoner_farming_recommendations=_build_prisoner_recommendations(prison, growth),
+        prisoner_farming_recommendations=_build_prisoner_recommendations(prison, strategy, growth_catalog),
     )
 
 

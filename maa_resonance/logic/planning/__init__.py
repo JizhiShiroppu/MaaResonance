@@ -12,6 +12,7 @@ from maa_resonance.logic.planning.account_snapshot import (
     PurchaseOffer,
     WalletSnapshot,
     load_account_snapshot,
+    load_merged_module_snapshot,
     save_account_snapshot_sections,
     snapshot_from_account_payload,
 )
@@ -23,16 +24,6 @@ from maa_resonance.logic.planning.catalogs import (
     load_prison_wiki_catalog,
     normalize_building_id,
     normalize_purchase_item_name,
-)
-from maa_resonance.logic.planning.growth_planner import (
-    CrewPlanItem,
-    GrowthPlanOptions,
-    GrowthPlanReport,
-    MaterialShortfall,
-    StageAllocation,
-    TicketRewardCrossCheck,
-    format_growth_plan_markdown,
-    plan_growth,
 )
 from maa_resonance.logic.planning.island_diagnostics import (
     ALL_ISLAND_AUTO_MODULES,
@@ -799,6 +790,7 @@ __all__ = [
     "is_warehouse_screen_entries",
     "load_account_snapshot",
     "load_growth_stages_catalog",
+    "load_merged_module_snapshot",
     "load_prison_strategy_catalog",
     "load_prison_wiki_catalog",
     "mask_uid",
@@ -846,3 +838,24 @@ __all__ = [
     "verify_power_room_upgrade_tab_safe",
     "verify_warehouse_coins_tab_safe",
 ]
+
+_LAZY_GROWTH_EXPORTS: frozenset[str] = frozenset(
+    {
+        "CrewPlanItem",
+        "GrowthPlanOptions",
+        "GrowthPlanReport",
+        "MaterialShortfall",
+        "StageAllocation",
+        "TicketRewardCrossCheck",
+        "format_growth_plan_markdown",
+        "plan_growth",
+    }
+)
+
+
+def __getattr__(name: str):
+    if name in _LAZY_GROWTH_EXPORTS:
+        from maa_resonance.logic.planning import growth_planner
+
+        return getattr(growth_planner, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

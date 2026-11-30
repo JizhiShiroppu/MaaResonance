@@ -126,7 +126,7 @@ from maa_resonance.logic.planning import (
     is_island_todo_entries,
     is_island_trash_screen_entries,
     island_todo_claim_circle_point,
-    load_account_snapshot,
+    load_merged_module_snapshot,
     parse_drawer_wallet,
     parse_friend_island_status,
     parse_island_exchange_shop,
@@ -191,9 +191,17 @@ def _resolve_plan_params(context: Context, argv: Any) -> dict[str, Any]:
     return merged
 
 
-def _account_config_path_for_uid(uid: str) -> Path:
+def _safe_uid_filename(uid: str) -> str:
     safe_uid = "".join(ch for ch in str(uid or "").strip() if ch.isalnum() or ch in {"_", "-"})
-    return ROOT_PATH / "config" / "accounts" / f"{safe_uid or 'unknown'}.json"
+    return safe_uid or "unknown"
+
+
+def _account_config_path_for_uid(uid: str) -> Path:
+    return ROOT_PATH / "config" / "accounts" / f"{_safe_uid_filename(uid)}.json"
+
+
+def _island_state_path_for_uid(uid: str) -> Path:
+    return ROOT_PATH / "config" / "planning" / f"island_state_{_safe_uid_filename(uid)}.json"
 
 
 def _push_complete_focus(context: Context, message: str) -> None:
@@ -2198,7 +2206,11 @@ class IslandPlanScanAction(CustomAction):
                 diag.capture_frame("entry_failed", safe_screencap(context))
 
         account_path = _account_config_path_for_uid(uid)
-        previous_snapshot = load_account_snapshot(account_path)
+        island_state_path = _island_state_path_for_uid(uid)
+        previous_snapshot = load_merged_module_snapshot(
+            island_state_path,
+            trade_account_path=account_path,
+        )
 
         main_hud: dict[str, Any] = {}
         report_data: dict[str, Any] = {}
@@ -2472,12 +2484,15 @@ class IslandPlanScanAction(CustomAction):
             island_payload["updated_at"] = None
 
         save_account_snapshot_sections(
-            account_path,
+            island_state_path,
             uid=uid,
             wallet=wallet_payload,
             island=island_payload,
         )
-        snapshot = load_account_snapshot(account_path)
+        snapshot = load_merged_module_snapshot(
+            island_state_path,
+            trade_account_path=account_path,
+        )
         island_report = plan_island(
             snapshot,
             IslandPlanOptions(reserve_coins=runtime_cfg.reserve_coins),

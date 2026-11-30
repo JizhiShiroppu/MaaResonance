@@ -640,12 +640,13 @@ class PrisonPlanActionTests(unittest.TestCase):
                 self.assertTrue(any("TapOrders" in n for n in tap_names))
                 self.assertTrue(any("Back" in n for n in tap_names))
 
-                updated = json.loads(acc_file.read_text(encoding="utf-8"))
-                self.assertEqual(updated["trade"]["cargo_capacity"], 975)
+                prison_state_file = tmp_root / "config" / "planning" / "prison_state_8820083699.json"
+                updated = json.loads(prison_state_file.read_text(encoding="utf-8"))
                 self.assertEqual(updated["prison"]["level"], 7)
                 self.assertEqual(updated["prison"]["motors_installed"], 5)
                 self.assertEqual(updated["wallet"]["coins"], 31_641_061)
                 self.assertEqual(updated["prison"]["active_orders"][0]["item_name"], "纯棉布料")
+                self.assertEqual(json.loads(acc_file.read_text(encoding="utf-8"))["prison"]["level"], 6)
 
                 md_path = tmp_root / "config" / "planning" / "latest_report_8820083699.md"
                 json_path = tmp_root / "config" / "planning" / "latest_report_8820083699.json"
@@ -799,11 +800,12 @@ class PrisonPlanActionTests(unittest.TestCase):
                 self.assertTrue(any("TapDrawerPrison" in name and pt == (609, 657) for name, pt in taps))
                 self.assertFalse(any("TapVisit" in name for name, _pt in taps))
 
-                saved = json.loads(acc_file.read_text(encoding="utf-8"))
+                saved = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
                 self.assertEqual(saved["wallet"]["coins"], 31_771_061)
                 self.assertEqual(saved["wallet"]["huashi"], 14_880)
                 self.assertEqual(saved["wallet"]["clarity_estimate"], 57)
                 self.assertEqual(saved["prison"]["level"], 7)
+                self.assertNotIn("prison", json.loads(acc_file.read_text(encoding="utf-8")))
 
                 self.assertTrue(overrides)
                 focus_text = overrides[-1]["PrisonPlanComplete"]["focus"]["Node.Action.Succeeded"]
@@ -937,7 +939,7 @@ class PrisonPlanActionTests(unittest.TestCase):
                 self.assertFalse(any("WhBack" in name for name in tap_names))
                 self.assertTrue(any("TapOrders" in name for name in tap_names))
 
-                cleaned = json.loads(acc_file.read_text(encoding="utf-8"))
+                cleaned = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
                 self.assertEqual(cleaned["prison"]["dorm_count"], 2)
                 self.assertEqual(cleaned["prison"]["production_workshop_count"], 2)
                 self.assertEqual(cleaned["prison"]["buildings"]["dormitory"], 1)
@@ -1038,7 +1040,7 @@ class PrisonPlanActionTests(unittest.TestCase):
 
                 self.assertTrue(res_a.success)
                 self.assertIn(("PrisonPlanDrawerEnterBreakoutDismiss1", PRISON_BREAKOUT_DISMISS_POINT), taps_a)
-                saved_a = json.loads(acc_file.read_text(encoding="utf-8"))
+                saved_a = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
                 self.assertEqual(saved_a["prison"]["level"], 8)
 
             # 3) 启动画面本身即停在越狱报告弹窗 -> 原地关闭并进入扫描，无需绕回大厅
@@ -1099,7 +1101,7 @@ class PrisonPlanActionTests(unittest.TestCase):
 
                 self.assertTrue(res_b.success)
                 self.assertIn(("PrisonPlanInitBreakoutDismiss", PRISON_BREAKOUT_DISMISS_POINT), taps_b)
-                saved_b = json.loads(acc_file.read_text(encoding="utf-8"))
+                saved_b = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
                 self.assertEqual(saved_b["prison"]["level"], 8)
 
 

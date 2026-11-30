@@ -489,5 +489,42 @@
         "notes": "一次性解锁新布料/纺织品制造配方。"
       }
     ]
-  }
+  },
+  "prisoner_farming_stages": [
+    {
+      "id": "material_tiaodeng",
+      "name": "挑灯看剑",
+      "clarity_cost": 40,
+      "prisoners": 8,
+      "notes": "每日材料本【声望双倍】首选，40 体力稳定抓 8 名囚犯。"
+    },
+    {
+      "id": "equip_zhishi",
+      "name": "特供·制式",
+      "clarity_cost": 40,
+      "prisoners": 17,
+      "notes": "周一/周日双倍声望 + 掉落胶卷 + 40 体 17 名囚犯，全游最肥日常囚犯本。"
+    },
+    {
+      "id": "equip_yazhi",
+      "name": "特供·雅致",
+      "clarity_cost": 40,
+      "prisoners": 11,
+      "notes": "周三/周日双倍声望 + 掉落胶卷 + 40 体 11 名囚犯。"
+    },
+    {
+      "id": "event_leyuan_shallow1",
+      "name": "乐园·浅层1",
+      "clarity_cost": 20,
+      "prisoners": 15,
+      "notes": "最省澄明度活动囚犯本之一：20 体 15 人且支持扫荡。"
+    },
+    {
+      "id": "event_haidao_sp4",
+      "name": "海岛 SP4",
+      "clarity_cost": 20,
+      "prisoners": 15,
+      "notes": "20 体 15 人，不可扫荡但囚犯品质更高且辅助海岛发育。"
+    }
+  ]
 }

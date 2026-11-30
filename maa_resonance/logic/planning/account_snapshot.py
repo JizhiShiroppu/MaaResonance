@@ -279,6 +279,34 @@ def load_account_snapshot(path: str | Path) -> AccountSnapshot:
     return snapshot_from_account_payload(payload if isinstance(payload, dict) else {})
 
 
+def load_merged_module_snapshot(
+    module_path: str | Path,
+    *,
+    trade_account_path: str | Path | None = None,
+) -> AccountSnapshot:
+    """只读合并跑商账号档案（available_cities / role_resonance）与模块独立状态文件。
+
+    绝不修改 ``trade_account_path``；当独立状态文件尚不存在时，兼容沿用账号档案中的历史同段数据。
+    """
+    merged: dict[str, Any] = {}
+    if trade_account_path is not None:
+        trade_raw = read_json(trade_account_path, {})
+        if isinstance(trade_raw, dict):
+            merged.update(trade_raw)
+
+    module_raw = read_json(module_path, {})
+    if isinstance(module_raw, dict):
+        for key, value in module_raw.items():
+            if key == "trade" and isinstance(merged.get("trade"), dict) and isinstance(value, dict):
+                combined_trade = dict(merged["trade"])
+                combined_trade.update(value)
+                merged["trade"] = combined_trade
+            else:
+                merged[key] = value
+
+    return snapshot_from_account_payload(merged)
+
+
 def _now_timestamp() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 

@@ -223,7 +223,7 @@ from maa_resonance.logic.planning import (
     is_warehouse_full_hint_entries,
     is_warehouse_overflow_confirm_modal_entries,
     is_warehouse_screen_entries,
-    load_account_snapshot,
+    load_merged_module_snapshot,
     merge_prison_grid_scans,
     parse_drawer_wallet,
     parse_exchange_shop_item_rows,
@@ -322,11 +322,17 @@ def _entry_center(entry: dict[str, Any]) -> tuple[int, int] | None:
     return None
 
 
-def _account_config_path_for_uid(uid: str) -> Path:
+def _safe_uid_filename(uid: str) -> str:
     safe_uid = "".join(ch for ch in str(uid or "").strip() if ch.isalnum() or ch in {"_", "-"})
-    if not safe_uid:
-        safe_uid = "unknown"
-    return ROOT_PATH / "config" / "accounts" / f"{safe_uid}.json"
+    return safe_uid or "unknown"
+
+
+def _account_config_path_for_uid(uid: str) -> Path:
+    return ROOT_PATH / "config" / "accounts" / f"{_safe_uid_filename(uid)}.json"
+
+
+def _prison_state_path_for_uid(uid: str) -> Path:
+    return ROOT_PATH / "config" / "planning" / f"prison_state_{_safe_uid_filename(uid)}.json"
 
 
 def _poll_prison_overview(
@@ -5125,7 +5131,11 @@ class PrisonPlanScanAction(CustomAction):
         orders_scanned = False
 
         account_path = _account_config_path_for_uid(uid)
-        previous_snapshot = load_account_snapshot(account_path)
+        prison_state_path = _prison_state_path_for_uid(uid)
+        previous_snapshot = load_merged_module_snapshot(
+            prison_state_path,
+            trade_account_path=account_path,
+        )
 
         if in_prison:
             overview_img = safe_screencap(context)
@@ -5286,12 +5296,15 @@ class PrisonPlanScanAction(CustomAction):
                 shop_data=shop_data,
             )
             save_account_snapshot_sections(
-                account_path,
+                prison_state_path,
                 uid=uid,
                 wallet=merged_wallet,
                 prison=merged_prison,
             )
-            snapshot = load_account_snapshot(account_path)
+            snapshot = load_merged_module_snapshot(
+                prison_state_path,
+                trade_account_path=account_path,
+            )
         else:
             snapshot = previous_snapshot
             if uid != "unknown" and snapshot.uid == "unknown":
@@ -5383,12 +5396,15 @@ class PrisonPlanScanAction(CustomAction):
                         buildings_map[bid] = int(buildings_map.get(bid, 0)) + int(delta)
                     post_prison["buildings"] = buildings_map
                 save_account_snapshot_sections(
-                    account_path,
+                    prison_state_path,
                     uid=uid,
                     wallet=post_wallet,
                     prison=post_prison,
                 )
-                snapshot = load_account_snapshot(account_path)
+                snapshot = load_merged_module_snapshot(
+                    prison_state_path,
+                    trade_account_path=account_path,
+                )
                 prison_report = plan_prison(snapshot, prison_options)
                 execution_plan = build_prison_execution_plan(snapshot, prison_report, prison_options)
 
