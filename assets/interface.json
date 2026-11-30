@@ -284,7 +284,7 @@
         {
             "name": "daily-all-in-one",
             "label": "一键自动日常",
-            "description": "拆分为独立可勾选、可调顺序的完整日常流程：开始唤醒 -> 前置收菜与限时自动签到 -> 自动商店采购 -> 共斗众志攻坚 -> 限时活动刷关清澄明度 -> [可选]虚演刻录 / 整顿中心（监狱） / 海岛 / 自动跑商 -> 每日活跃与通行证收尾领奖。",
+            "description": "拆分为独立可勾选、可调顺序的完整日常流程：开始唤醒 -> 前置收菜与限时自动签到 -> 自动商店采购 -> 共斗众志攻坚 -> 限时活动刷关清澄明度 -> [可选]铁安局 / 虚演刻录 / 整顿中心（监狱） / 海岛 / 自动跑商 -> 每日活跃与通行证收尾领奖。",
             "task": [
                 {
                     "name": "WakeUp",
@@ -305,6 +305,13 @@
                 {
                     "name": "EventStageFarm",
                     "enabled": true
+                },
+                {
+                    "name": "SecurityAgency",
+                    "enabled": false,
+                    "option": {
+                        "SecurityAutoEnterTerminal": "Yes"
+                    }
                 },
                 {
                     "name": "CalculationRecording",
