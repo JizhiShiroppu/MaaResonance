@@ -15,11 +15,21 @@ from maa_resonance.logic.planning.prison_planner import PrisonPlanReport
 PRISON_TOP_BAR_ROI: tuple[int, int, int, int] = (0, 0, 1280, 96)
 PRISON_OVERVIEW_GRID_ROI: tuple[int, int, int, int] = (0, 88, 1280, 565)
 PRISON_BOTTOM_DOCK_ROI: tuple[int, int, int, int] = (0, 555, 760, 150)
+PRISON_BREAKOUT_MODAL_ROI: tuple[int, int, int, int] = (270, 30, 740, 170)
 
 PRISON_BACK_POINT: tuple[int, int] = (75, 40)
+PRISON_BREAKOUT_DISMISS_POINT: tuple[int, int] = (120, 360)
 PRISON_DOCK_WAREHOUSE_FALLBACK: tuple[int, int] = (73, 610)
 PRISON_DOCK_ORDERS_FALLBACK: tuple[int, int] = (163, 610)
 PRISON_DOCK_SHOP_FALLBACK: tuple[int, int] = (430, 616)
+
+PRISON_BREAKOUT_KEYWORDS: tuple[str, ...] = (
+    "越狱报告",
+    "发生越狱",
+    "越狱成功",
+    "越狱失败",
+    "BREAKOUT",
+)
 
 PRISON_PAN_SWIPES: tuple[tuple[str, tuple[int, int], tuple[int, int]], ...] = (
     ("top_left", (360, 220), (960, 500)),
@@ -65,6 +75,10 @@ PRISON_INTERIOR_TOP_EXCLUSIONS: tuple[str, ...] = (
     "生产车间",
     "原料车间",
     "一键全选",
+    "保健室",
+    "查看报告",
+    "当前床位数",
+    "等待治疗队列",
 )
 
 PRISON_ZOOMED_ROOM_TOP_EXCLUSIONS: tuple[str, ...] = (
@@ -89,6 +103,9 @@ PRISON_INTERIOR_DOCK_EXCLUSIONS: tuple[str, ...] = (
     "已解锁生活区域",
     "下一区场",
     "下一区域",
+    "前往仓库",
+    "车间导航",
+    "订单记录",
 )
 
 LOCKED_HINTS: tuple[str, ...] = (
@@ -239,6 +256,10 @@ def _merge_horizontal_adjacent(
             same_row = abs((y + h / 2.0) - (py + ph / 2.0)) <= row_limit
             gap_x = x - (px + pw)
             if same_row and -8 <= gap_x <= max_gap_x:
+                # 防止「医务室LV1」与紧邻纯数字噪点「0」拼成「LV10」
+                if re.search(r"(?:LV|Lv|lv)\.?\s*\d+$", prev["text"]) and text.isdigit():
+                    merged.append({"text": text, "box": [x, y, w, h]})
+                    continue
                 nx = min(px, x)
                 ny = min(py, y)
                 nx2 = max(px + pw, x + w)
@@ -358,6 +379,14 @@ def is_prison_room_zoomed_entries(
     if any(excl in top_text for excl in LEFT_DRAWER_EXCLUSION_KEYWORDS):
         return False
     return _has_prison_overview_dock(dock_entries)
+
+
+def is_prison_breakout_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定当前是否弹出「整顿中心 越狱报告」模态弹窗（严禁单独用整顿中心或禁闭室触发）。"""
+    joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, Mapping)).upper()
+    if not joined:
+        return False
+    return any(kw in joined for kw in PRISON_BREAKOUT_KEYWORDS)
 
 
 def find_dock_button_point(

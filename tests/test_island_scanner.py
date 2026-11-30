@@ -15,6 +15,7 @@ from maa_resonance.logic.planning import (
     is_island_card_pack_entries,
     is_island_exchange_shop_entries,
     is_island_expand_modal_entries,
+    is_island_formation_entries,
     is_island_friends_drawer_entries,
     is_island_main_entries,
     is_island_ops_invest_entries,
@@ -222,6 +223,38 @@ class IslandScannerTest(unittest.TestCase):
         self.assertEqual(len(pts), 1)
         self.assertTrue(630 <= pts[0][0] <= 650)
         self.assertTrue(355 <= pts[0][1] <= 380)
+
+    def test_purple_and_dual_color_monster_badge_detection(self):
+        # 720p 合成图：蓝紫 [!!] 徽章 + 珊瑚红 [!!] 徽章同屏，并包含青蓝屋顶与无白叹号紫旗负样本
+        img = np.full((720, 1280, 3), 210, dtype=np.uint8)
+        # 1) 中心蓝紫 [!!] 徽章（BGR (232, 174, 169) + 白感叹号）
+        img[290:330, 620:660] = (232, 174, 169)
+        img[296:322, 632:648] = (245, 245, 245)
+        # 2) 右侧珊瑚红 [!!] 徽章（BGR (110, 120, 240) + 白感叹号）
+        img[310:350, 940:980] = (110, 120, 240)
+        img[316:342, 952:968] = (245, 245, 245)
+        # 3) 负样本：青蓝色屋顶 (G-R > 30) 与白字
+        img[220:270, 350:410] = (210, 165, 115)
+        img[232:258, 370:390] = (245, 245, 245)
+        # 4) 负样本：无白叹号的纯蓝紫装饰旗帜
+        img[240:280, 480:520] = (232, 174, 169)
+
+        pts = detect_island_monster_tap_points(img)
+        self.assertEqual(len(pts), 2)
+        # 居中优先排序：蓝紫怪应排在首位
+        self.assertTrue(630 <= pts[0][0] <= 650)
+        self.assertTrue(355 <= pts[0][1] <= 380)
+        self.assertTrue(950 <= pts[1][0] <= 970)
+        self.assertTrue(375 <= pts[1][1] <= 400)
+
+        # 仅蓝紫单怪 1080p 缩放兼容性验证
+        img_1080 = np.full((1080, 1920, 3), 210, dtype=np.uint8)
+        img_1080[435:495, 930:990] = (232, 174, 169)
+        img_1080[444:483, 948:972] = (245, 245, 245)
+        pts_1080 = detect_island_monster_tap_points(img_1080)
+        self.assertEqual(len(pts_1080), 1)
+        self.assertTrue(630 <= pts_1080[0][0] <= 650)
+        self.assertTrue(355 <= pts_1080[0][1] <= 380)
 
     def test_real_mumu_1551_ocr_regression(self):
         hud = parse_island_main_hud(
@@ -1018,6 +1051,204 @@ class IslandStage2PolishAndStage3ATests(unittest.TestCase):
         self.assertEqual(state_c.todo_rewards_claimed, 1)
         self.assertEqual(swipes_c, [("TodoPackTodoPack0TearPack", (500, 182), (800, 182))])
         self.assertTrue(any(ev["stage"] == "card_pack" and ev["event"] == "opened" for ev in diag_c.events))
+
+    def test_moving_monster_redetect_and_live_count_tolerance(self):
+        try:
+            import agent.island_plan_action as ipa
+        except ModuleNotFoundError:
+            self.skipTest("maafw is not installed")
+        from unittest.mock import patch
+        from maa_resonance.logic.planning import IslandDiagnosticRecorder
+
+        # 1) 优先返回中部安全带目标 (640) 早于近边缘目标 (150)
+        canvas = np.full((720, 1280, 3), 210, dtype=np.uint8)
+        for bx in (150, 640):
+            canvas[290:334, bx - 22 : bx + 22] = (120, 120, 240)
+            canvas[296:322, bx - 4 : bx + 4] = (255, 255, 255)
+        pts_prio = detect_island_monster_tap_points(canvas)
+        self.assertGreaterEqual(len(pts_prio), 2)
+        self.assertGreater(pts_prio[0][0], 500)
+
+        # 2) _try_enter_and_fight_monster 在第 1 击失手后现拍现算移动后新位置，而不是复用旧帧第 2 候选
+        dummy_a = np.zeros((720, 1280, 3), dtype=np.uint8)
+        dummy_b = np.ones((720, 1280, 3), dtype=np.uint8)
+        taps_move: list[tuple[str, tuple[int, int]]] = []
+        diag_move = IslandDiagnosticRecorder(export_mode="log_only")
+        poll_calls = {"n": 0}
+
+        def fake_poll_move(_ctx, _fn, **_kw):
+            poll_calls["n"] += 1
+            return (dummy_b, True, False) if poll_calls["n"] >= 2 else (dummy_a, False, False)
+
+        with (
+            patch.object(ipa, "safe_screencap", return_value=dummy_b),
+            patch.object(ipa, "sleep_with_stop", return_value=True),
+            patch.object(ipa, "is_stopping", return_value=False),
+            patch.object(ipa, "tap_point", side_effect=lambda _c, n, p: taps_move.append((n, tuple(p))) or True),
+            patch.object(ipa, "poll_screen", side_effect=fake_poll_move),
+            patch.object(ipa, "_dismiss_tooltip_and_restore", return_value=True),
+            patch.object(ipa, "detect_island_monster_tap_points", return_value=[(520, 440)]),
+            patch.object(ipa, "_run_zero_cost_monster_battle", return_value=(True, "ok")),
+        ):
+            entered, won, reason = ipa._try_enter_and_fight_monster(
+                None,
+                "Move",
+                [(200, 410), (999, 500)],
+                is_friend_island=False,
+                max_tries=3,
+                diag=diag_move,
+            )
+
+        self.assertTrue(entered)
+        self.assertTrue(won)
+        self.assertEqual(reason, "ok")
+        self.assertEqual([pt for _, pt in taps_move], [(200, 410), (520, 440)])
+        self.assertTrue(any(ev["event"] == "candidate_redetect" for ev in diag_move.events))
+
+        # 3) _exec_clear_own_monsters 在 live_cnt=4 时连续 2 次空扫/失手不提前停机，且支持空扫二次补拍
+        state_live = ipa._IslandExecState()
+        swipes_live: list[str] = []
+        # idx=0: 1st scan [] -> retry scan [(640, 420)] -> battle miss (1st miss)
+        # idx=1: 1st scan [] -> retry scan [] -> empty miss (2nd miss, swipe!)
+        # idx=2: 1st scan [(480, 430)] -> battle win (cleared=1)
+        # idx=3: _read_live_own_monster_count -> 0 -> clean exit
+        scan_seq = iter([[], [(640, 420)], [], [], [(480, 430)]])
+        battle_seq = iter([(False, False, "not_free_formation"), (True, True, "ok")])
+
+        with (
+            patch.object(ipa, "safe_screencap", return_value=dummy_a),
+            patch.object(ipa, "sleep_with_stop", return_value=True),
+            patch.object(ipa, "is_stopping", return_value=False),
+            patch.object(ipa, "_ensure_on_island_main", return_value=True),
+            patch.object(ipa, "_read_live_own_monster_count", side_effect=[4, 4, 0]),
+            patch.object(ipa, "tap_point", return_value=True),
+            patch.object(ipa, "swipe_points", side_effect=lambda _c, n, *_a, **_kw: swipes_live.append(n) or True),
+            patch.object(ipa, "_dismiss_tooltip_and_restore", return_value=True),
+            patch.object(ipa, "detect_island_monster_tap_points", side_effect=lambda _img: next(scan_seq, [])),
+            patch.object(ipa, "_try_enter_and_fight_monster", side_effect=lambda *_a, **_kw: next(battle_seq)),
+        ):
+            cleared_live = ipa._exec_clear_own_monsters(
+                None,
+                "LiveTol",
+                max_fights=4,
+                stability_current=40,
+                stability_max=200,
+                active_monsters=4,
+                state=state_live,
+            )
+
+        self.assertEqual(cleared_live, 1)
+        self.assertEqual(state_live.own_monsters_cleared, 1)
+        self.assertEqual(len(swipes_live), 1)
+
+    def test_free_formation_filters_clarity_icon_ocr_noise_and_paid_back_guard(self):
+        # 1) 回放 2026-11-27 22:48-22:49 maafw.log 真实 ChkForm/ChkCost 序列：左侧澄明度图标被误识为 2/1
+        btn_split_with_noise = [
+            {"box": [1152, 361, 95, 55], "score": 0.970, "text": "作战"},
+            {"box": [1153, 324, 92, 46], "score": 0.993, "text": "开始"},
+            {"box": [1165, 411, 69, 10], "score": 0.982, "text": "START BATTLE"},
+            {"box": [1183, 423, 23, 20], "score": 0.534, "text": "2"},
+            {"box": [1200, 428, 22, 17], "score": 0.990, "text": "-0"},
+        ]
+        cost_with_low_icon_noise = [
+            {"box": [1152, 380, 92, 33], "score": 0.889, "text": "作战"},
+            {"box": [1165, 411, 69, 11], "score": 0.995, "text": "START BATTLE"},
+            {"box": [1188, 429, 10, 8], "score": 0.208, "text": "2"},
+            {"box": [1189, 437, 9, 5], "score": 0.117, "text": "1"},
+            {"box": [1211, 431, 8, 12], "score": 0.914, "text": "0"},
+        ]
+        self.assertTrue(is_island_formation_entries(btn_split_with_noise))
+        self.assertTrue(is_free_island_formation_entries(btn_split_with_noise, cost_with_low_icon_noise))
+
+        # 左侧中等分 (0.62) 图标误识 + 右侧高分 "-0" 仍判 0 体力
+        cost_with_mid_icon_noise = [
+            {"box": [1183, 423, 23, 20], "score": 0.62, "text": "2"},
+            {"box": [1200, 428, 22, 17], "score": 0.99, "text": "-0"},
+        ]
+        self.assertTrue(is_free_island_formation_entries(btn_split_with_noise, cost_with_mid_icon_noise))
+
+        # 「开始」「作战」分框且无 START 文本 + "-0" 应能正常识别
+        btn_cn_split_only = [
+            {"box": [1153, 324, 92, 46], "score": 0.98, "text": "开始"},
+            {"box": [1152, 361, 95, 55], "score": 0.97, "text": "作战"},
+        ]
+        self.assertTrue(is_island_formation_entries(btn_cn_split_only))
+        self.assertTrue(
+            is_free_island_formation_entries(
+                btn_cn_split_only,
+                [{"box": [1200, 428, 22, 17], "score": 0.99, "text": "-0"}],
+            )
+        )
+
+        # 2) 耗体力硬护栏绝不放行
+        self.assertFalse(
+            is_free_island_formation_entries(
+                btn_cn_split_only,
+                [{"box": [1196, 428, 28, 17], "score": 0.96, "text": "-20"}],
+            )
+        )
+        self.assertFalse(
+            is_free_island_formation_entries(
+                btn_cn_split_only,
+                [{"box": [1204, 428, 22, 17], "score": 0.92, "text": "20"}],
+            )
+        )
+        self.assertFalse(
+            is_free_island_formation_entries(
+                btn_cn_split_only,
+                [{"box": [1190, 428, 12, 17], "score": 0.85, "text": "5"}],
+            )
+        )
+
+        # 3) Mock _try_enter_and_fight_monster：进入编队页但消耗为 -20 时走 ISLAND_BACK_POINT，绝不点 ISLAND_SKY_DISMISS_POINT
+        try:
+            import agent.island_plan_action as ipa
+        except ModuleNotFoundError:
+            self.skipTest("maafw is not installed")
+        from unittest.mock import patch
+        from maa_resonance.logic.planning import (
+            ISLAND_BACK_POINT,
+            ISLAND_SKY_DISMISS_POINT,
+            IslandDiagnosticRecorder,
+        )
+
+        dummy_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+        tapped_paid: list[tuple[str, tuple[int, int]]] = []
+        diag_paid = IslandDiagnosticRecorder(export_mode="log_only")
+
+        def fake_ocr_paid(_ctx, _img, node_name, _roi):
+            if "ChkForm" in node_name:
+                return btn_cn_split_only
+            if "ChkCost" in node_name:
+                return [{"box": [1196, 428, 28, 17], "score": 0.96, "text": "-20"}]
+            return []
+
+        with (
+            patch.object(ipa, "safe_screencap", return_value=dummy_img),
+            patch.object(ipa, "sleep_with_stop", return_value=True),
+            patch.object(ipa, "is_stopping", return_value=False),
+            patch.object(ipa, "tap_point", side_effect=lambda _c, n, p: tapped_paid.append((n, tuple(p))) or True),
+            patch.object(ipa, "ocr_roi", side_effect=fake_ocr_paid),
+            patch.object(ipa, "_ensure_on_island_main", return_value=True),
+            patch.object(ipa, "_dismiss_tooltip_and_restore") as mock_sky_dismiss,
+            patch.object(ipa, "detect_island_monster_tap_points", return_value=[(640, 420)]),
+        ):
+            entered, won, reason = ipa._try_enter_and_fight_monster(
+                None,
+                "PaidT",
+                [(640, 420)],
+                is_friend_island=False,
+                max_tries=1,
+                diag=diag_paid,
+            )
+
+        self.assertFalse(entered)
+        self.assertFalse(won)
+        self.assertEqual(reason, "not_free_formation")
+        mock_sky_dismiss.assert_not_called()
+        self.assertIn(("PaidTPaidBack0", ISLAND_BACK_POINT), tapped_paid)
+        self.assertNotIn(ISLAND_SKY_DISMISS_POINT, [pt for _, pt in tapped_paid])
+        self.assertTrue(any(ev["event"] == "non_zero_cost_formation" for ev in diag_paid.events))
 
 
 if __name__ == "__main__":

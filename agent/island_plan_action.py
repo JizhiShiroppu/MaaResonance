@@ -117,6 +117,7 @@ from maa_resonance.logic.planning import (
     is_island_card_pack_entries,
     is_island_exchange_shop_entries,
     is_island_expand_modal_entries,
+    is_island_formation_entries,
     is_island_friends_drawer_entries,
     is_island_main_entries,
     is_island_ops_invest_entries,
@@ -1387,19 +1388,27 @@ def _try_enter_and_fight_monster(
     diag: IslandDiagnosticRecorder | None = None,
     diag_stage: str = "clear_own_monsters",
 ) -> tuple[bool, bool, str]:
-    """依次尝试点候选红叹号坐标 -> 核验 0 体力编队 -> 未命中时点空白天区消弹窗 -> 进入战斗。"""
+    """实时追踪并点击移动中的入侵怪叹号 -> 核验 0 体力编队 -> 未命中时现拍现算补追新坐标 -> 进入战斗。"""
+    if not pts or max_tries <= 0:
+        return False, False, "not_free_formation"
     entered_battle = False
-    for try_i, m_pt in enumerate(pts[:max_tries]):
-        if not tap_point(context, f"{prefix}TapM{try_i}", m_pt):
+    current_pt = pts[0]
+    for try_i in range(max_tries):
+        if not tap_point(context, f"{prefix}TapM{try_i}", current_pt):
             break
-        _, is_form, aborted = poll_screen(
+
+        def _check_formation_state(f: Any, chk_i: int) -> str | None:
+            btn_e = ocr_roi(context, f, f"{prefix}ChkForm{try_i}_{chk_i}", ISLAND_FORMATION_BTN_ROI)
+            cost_e = ocr_roi(context, f, f"{prefix}ChkCost{try_i}_{chk_i}", ISLAND_FORMATION_COST_ROI)
+            if is_free_island_formation_entries(btn_e, cost_e):
+                return "free"
+            if is_island_formation_entries(btn_e):
+                return "paid"
+            return None
+
+        _, poll_res, aborted = poll_screen(
             context,
-            lambda f, chk_i: True
-            if is_free_island_formation_entries(
-                ocr_roi(context, f, f"{prefix}ChkForm{try_i}_{chk_i}", ISLAND_FORMATION_BTN_ROI),
-                ocr_roi(context, f, f"{prefix}ChkCost{try_i}_{chk_i}", ISLAND_FORMATION_COST_ROI),
-            )
-            else None,
+            _check_formation_state,
             initial_delay=0.95,
             interval=0.4,
             max_checks=2,
@@ -1408,18 +1417,69 @@ def _try_enter_and_fight_monster(
         )
         if aborted:
             return False, False, "stopped"
-        if is_form:
+        if poll_res == "free" or poll_res is True:
             entered_battle = True
             break
+        if poll_res == "paid":
+            _record_diag(
+                diag,
+                diag_stage,
+                "non_zero_cost_formation",
+                f"候选坐标 {current_pt} 进入非0体力编队，直接返回海岛（不点击天空区）",
+                data={"point": [int(current_pt[0]), int(current_pt[1])], "try_i": try_i},
+                level="WARNING",
+            )
+            if not tap_point(context, f"{prefix}PaidBack{try_i}", ISLAND_BACK_POINT):
+                return False, False, "restore_failed"
+            if not sleep_with_stop(context, 0.85):
+                return False, False, "stopped"
+            if is_friend_island:
+                back_img = safe_screencap(context)
+                if back_img is None:
+                    return False, False, "stopped" if is_stopping(context) else "restore_failed"
+                if not _is_on_friend_island(context, back_img, f"{prefix}PaidFChk{try_i}"):
+                    tap_point(context, f"{prefix}PaidFBack2_{try_i}", ISLAND_BACK_POINT)
+                    if not sleep_with_stop(context, 0.8):
+                        return False, False, "stopped"
+                    back_img2 = safe_screencap(context)
+                    if back_img2 is None or not _is_on_friend_island(context, back_img2, f"{prefix}PaidFChk2_{try_i}"):
+                        return False, False, "restore_failed"
+            elif not _ensure_on_island_main(context, f"{prefix}PaidMBack{try_i}"):
+                return False, False, "restore_failed"
+        else:
+            _record_diag(
+                diag,
+                diag_stage,
+                "candidate_miss",
+                f"候选坐标 {current_pt} 未进入0体力编队，点击空白天区关闭弹窗",
+                data={"point": [int(current_pt[0]), int(current_pt[1])], "try_i": try_i},
+            )
+            if not _dismiss_tooltip_and_restore(context, f"{prefix}Miss{try_i}", is_friend_island=is_friend_island):
+                return False, False, "restore_failed"
+        if try_i + 1 >= max_tries or is_stopping(context):
+            break
+        # 怪会持续走动：禁止复用 2~3 秒前旧帧 pts，必须现拍现算最新位置
+        fresh_frame = safe_screencap(context)
+        if fresh_frame is None:
+            break
+        fresh_pts = detect_island_monster_tap_points(fresh_frame)
+        if not fresh_pts:
+            break
+        next_pt = next(
+            (pt for pt in fresh_pts if abs(pt[0] - current_pt[0]) > 24 or abs(pt[1] - current_pt[1]) > 24),
+            None,
+        )
+        if next_pt is None:
+            tx, ty = fresh_pts[0]
+            next_pt = (tx, min(560, ty + 28))
+        current_pt = next_pt
         _record_diag(
             diag,
             diag_stage,
-            "candidate_miss",
-            f"候选坐标 {m_pt} 未进入0体力编队，点击空白天区关闭弹窗",
-            data={"point": [int(m_pt[0]), int(m_pt[1])], "try_i": try_i},
+            "candidate_redetect",
+            f"移动靶重拍重算下一候选 {current_pt}",
+            data={"point": [int(current_pt[0]), int(current_pt[1])], "try_i": try_i + 1},
         )
-        if not _dismiss_tooltip_and_restore(context, f"{prefix}Miss{try_i}", is_friend_island=is_friend_island):
-            return False, False, "restore_failed"
     if not entered_battle:
         return False, False, "not_free_formation"
     won, reason = _run_zero_cost_monster_battle(context, f"{prefix}Fight")
@@ -1459,7 +1519,9 @@ def _exec_clear_own_monsters(
 
     cleared = 0
     consecutive_misses = 0
-    max_attempts = max(max_fights, max_fights * 2 + 2)
+    live_cnt: int | None = int(active_monsters)
+    pan_dir_idx = 0
+    max_attempts = max(max_fights + 6, max_fights * 2 + 4)
     for idx in range(max_attempts):
         if cleared >= max_fights:
             break
@@ -1467,32 +1529,48 @@ def _exec_clear_own_monsters(
             break
         if idx > 0:
             live_frame = safe_screencap(context)
-            live_cnt = _read_live_own_monster_count(context, live_frame, f"{prefix}LiveHud{idx}") if live_frame is not None else None
+            polled_cnt = _read_live_own_monster_count(context, live_frame, f"{prefix}LiveHud{idx}") if live_frame is not None else None
+            if polled_cnt is not None:
+                live_cnt = polled_cnt
             if live_cnt == 0:
                 _record_diag(diag, "clear_own_monsters", "hud_zero", "主界面 HUD 怪物数量已归零，停止清怪")
                 break
-        # 点左下浣熊图标让镜头自动居中一只怪
+        miss_limit = 5 if (live_cnt is not None and live_cnt > 0) else 3
+        # 点左下浣熊图标让镜头自动居中一只怪（02 岛等跨区飞行需 1.25s 稳定）
         if not tap_point(context, f"{prefix}CenterMonster{idx}", ISLAND_RACCOON_BTN_POINT):
             break
-        if not sleep_with_stop(context, 1.0):
+        if not sleep_with_stop(context, 1.25):
             break
         frame = safe_screencap(context)
         if frame is None:
             break
         pts = detect_island_monster_tap_points(frame)
+        if not pts and not is_stopping(context):
+            if sleep_with_stop(context, 0.65):
+                frame2 = safe_screencap(context)
+                if frame2 is not None:
+                    pts2 = detect_island_monster_tap_points(frame2)
+                    if pts2:
+                        frame = frame2
+                        pts = pts2
         _record_diag(
             diag,
             "clear_own_monsters",
             f"scan_{idx}",
-            f"第 {idx + 1} 轮检测到 {len(pts)} 个红叹号候选",
-            data={"candidates": [list(p) for p in pts[:6]]},
+            f"第 {idx + 1} 轮检测到 {len(pts)} 个入侵怪叹号候选",
+            data={"candidates": [list(p) for p in pts[:6]], "live_cnt": live_cnt},
         )
         if not pts:
             consecutive_misses += 1
             _capture_diag(diag, f"own_mob_empty_{idx}", frame)
             _dismiss_tooltip_and_restore(context, f"{prefix}EmptyRst{idx}", is_friend_island=False)
-            if consecutive_misses >= 2:
+            if consecutive_misses >= miss_limit:
                 break
+            if live_cnt is not None and live_cnt > 0 and consecutive_misses in (2, 4):
+                swipe_pts = ((920, 380), (360, 380)) if (pan_dir_idx % 2 == 0) else ((360, 380), (920, 380))
+                pan_dir_idx += 1
+                swipe_points(context, f"{prefix}PanBeach{idx}", swipe_pts[0], swipe_pts[1], duration=450)
+                sleep_with_stop(context, 0.6)
             continue
 
         entered, won, reason = _try_enter_and_fight_monster(
@@ -1510,8 +1588,13 @@ def _exec_clear_own_monsters(
             consecutive_misses += 1
             _capture_diag(diag, f"own_mob_miss_{idx}", safe_screencap(context))
             _ensure_on_island_main(context, f"{prefix}MissFormBack{idx}")
-            if consecutive_misses >= 2:
+            if consecutive_misses >= miss_limit:
                 break
+            if live_cnt is not None and live_cnt > 0 and consecutive_misses in (2, 4):
+                swipe_pts = ((920, 380), (360, 380)) if (pan_dir_idx % 2 == 0) else ((360, 380), (920, 380))
+                pan_dir_idx += 1
+                swipe_points(context, f"{prefix}PanMiss{idx}", swipe_pts[0], swipe_pts[1], duration=450)
+                sleep_with_stop(context, 0.6)
             continue
 
         if won:
@@ -1545,7 +1628,7 @@ def _exec_clear_own_monsters(
             break
 
     if cleared > 0:
-        detail = f"共清理 {cleared} 只红感叹号入侵野怪"
+        detail = f"共清理 {cleared} 只感叹号入侵野怪"
         state.executed.append(
             IslandActionOutcome(
                 stage="clear_own_monsters",
@@ -1557,7 +1640,7 @@ def _exec_clear_own_monsters(
         )
         _record_diag(diag, "clear_own_monsters", "summary", detail, data={"cleared": cleared})
     elif not any(a.stage == "clear_own_monsters" for a in state.guard_aborts):
-        detail = "未命中有效红叹号 0 体力编队入口，跳过剩余清怪"
+        detail = "未命中有效入侵怪叹号 0 体力编队入口，跳过剩余清怪"
         state.skipped.append(
             IslandActionOutcome(
                 stage="clear_own_monsters",
@@ -1801,27 +1884,36 @@ def _visit_friends_pass(
                 and state.friend_monsters_helped < runtime_cfg.max_friend_help_fights
                 and (not help_known or help_rem > 0)
                 and f_monsters > 0
-                and consecutive_misses < 2
+                and consecutive_misses < 3
             ):
                 if not tap_point(context, f"{prefix}Raccoon{v_idx}_{state.friend_monsters_helped}", FRIEND_ISLAND_RACCOON_POINT):
                     break
-                if not sleep_with_stop(context, 1.0):
+                if not sleep_with_stop(context, 1.2):
                     break
                 m_img = safe_screencap(context)
                 if m_img is None:
                     break
                 pts = detect_island_monster_tap_points(m_img)
+                if not pts and not is_stopping(context):
+                    if sleep_with_stop(context, 0.6):
+                        m_img2 = safe_screencap(context)
+                        if m_img2 is not None:
+                            pts2 = detect_island_monster_tap_points(m_img2)
+                            if pts2:
+                                m_img = m_img2
+                                pts = pts2
                 _record_diag(
                     diag,
                     "friends_social",
                     f"help_scan_{v_idx}",
-                    f"好友 {fname or '(未识别)'} 检测到 {len(pts)} 个红叹号候选",
+                    f"好友 {fname or '(未识别)'} 检测到 {len(pts)} 个入侵怪叹号候选",
                     data={"candidates": [list(p) for p in pts[:6]]},
                 )
                 if not pts:
                     consecutive_misses += 1
                     _capture_diag(diag, f"friend_mob_empty_{v_idx}", m_img)
-                    break
+                    _dismiss_tooltip_and_restore(context, f"{prefix}HelpEmptyRst{v_idx}", is_friend_island=True)
+                    continue
                 entered, won, reason = _try_enter_and_fight_monster(
                     context,
                     f"{prefix}Help_{v_idx}_{state.friend_monsters_helped}_",

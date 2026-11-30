@@ -306,6 +306,85 @@ class PrisonAutoParsersTests(unittest.TestCase):
         self.assertTrue(ready_panel["has_confirm"])
         self.assertTrue(ready_panel["materials_sufficient"])
 
+        # 实机缺料红字 "0/48" / "0/12" 被 PaddleOCR 吞成孤立整数 "48"/"12"，绝不能误判充足
+        red_zero_12 = parse_production_ready_panel(
+            [
+                {"text": "12", "box": [822, 622, 23, 12]},
+                {"text": "150/1", "box": [890, 621, 42, 14]},
+                {"text": "确定", "box": [1150, 660, 65, 28]},
+            ]
+        )
+        self.assertFalse(red_zero_12["materials_sufficient"])
+        red_zero_48 = parse_production_ready_panel(
+            [
+                {"text": "48", "box": [826, 622, 19, 13]},
+                {"text": "150/48", "box": [890, 621, 51, 14]},
+                {"text": "确定", "box": [1150, 660, 65, 28]},
+            ]
+        )
+        self.assertFalse(red_zero_48["materials_sufficient"])
+        slash_zero_48 = parse_production_ready_panel(
+            [
+                {"text": "/48", "box": [826, 622, 30, 13]},
+                {"text": "150/48", "box": [890, 621, 51, 14]},
+                {"text": "确定", "box": [1150, 660, 65, 28]},
+            ]
+        )
+        self.assertFalse(slash_zero_48["materials_sufficient"])
+
+        # 底栏时长数字与上方工位人数分数不误触发红字缺料
+        with_time_labels = parse_production_ready_panel(
+            [
+                {"text": "6/6", "box": [1015, 520, 40, 20]},
+                {"text": "150/48", "box": [890, 621, 51, 14]},
+                {"text": "8小时", "box": [1010, 668, 45, 18]},
+                {"text": "4", "box": [922, 668, 16, 18]},
+                {"text": "确定", "box": [1150, 660, 65, 28]},
+            ]
+        )
+        self.assertTrue(with_time_labels["materials_sufficient"])
+
+        # 实机无纺布充足白字 "196/15" 被误识斜杠为 "1967"+"5"：纯白像素时判充足，带红字像素时必判缺料
+        import numpy as np
+        from maa_resonance.logic.planning import PROD_READY_MAT_ROW_ROI
+
+        white_panel_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+        mx, my, mw, mh = PROD_READY_MAT_ROW_ROI
+        white_panel_img[my + 4 : my + 18, mx + 10 : mx + 45] = (240, 240, 240)
+        nonwoven_ok = parse_production_ready_panel(
+            [
+                {"text": "1967", "box": [795, 621, 36, 14]},
+                {"text": "5", "box": [831, 626, 5, 5]},
+                {"text": "确定", "box": [1156, 655, 54, 35]},
+            ],
+            image=white_panel_img,
+        )
+        self.assertTrue(nonwoven_ok["materials_sufficient"])
+        self.assertTrue(
+            parse_production_ready_panel(
+                [{"text": "1967", "box": [795, 621, 36, 14]}, {"text": "确定", "box": [1156, 655, 54, 35]}]
+            )["materials_sufficient"]
+        )
+
+        red_panel_img = white_panel_img.copy()
+        red_panel_img[my + 4 : my + 16, mx + 20 : mx + 42] = (30, 30, 235)
+        self.assertFalse(
+            parse_production_ready_panel(
+                [
+                    {"text": "12", "box": [822, 622, 23, 12]},
+                    {"text": "150/1", "box": [890, 621, 42, 14]},
+                    {"text": "确定", "box": [1150, 660, 65, 28]},
+                ],
+                image=red_panel_img,
+            )["materials_sufficient"]
+        )
+        self.assertFalse(
+            parse_production_ready_panel(
+                [{"text": "1967", "box": [795, 621, 36, 14]}, {"text": "确定", "box": [1156, 655, 54, 35]}],
+                image=red_panel_img,
+            )["materials_sufficient"]
+        )
+
     def test_html_and_mxu_summary_with_execution_receipt(self) -> None:
         snap = snapshot_from_account_payload(
             {
@@ -727,6 +806,54 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
             self.assertFalse(aborted)
             self.assertIn(ORDERS_FOYER_DAILY_POINT, taps)
 
+            # 还原 19:36:12 实机：首次点击 ORDERS_FOYER_DAILY_POINT 被门面滑入动画吞没，第 2 轮改点 OCR 真实「运输订单」(831, 319) 成功进入
+            taps_retry: list[tuple[int, int]] = []
+            swallowed = {"clicks": 0}
+
+            def fake_ocr_retry(_ctx, _img, name, _roi):
+                if "OrdChk" in name:
+                    return [{"text": "COLUMBA", "box": [120, 30, 140, 30]}, {"text": "帮助", "box": [400, 30, 40, 26]}]
+                if "OrdFoyerChk" in name:
+                    return [
+                        {"text": "运输订单", "box": [821, 308, 80, 24]},
+                        {"text": "每周订单", "box": [829, 392, 83, 25]},
+                        {"text": "交谈", "box": [834, 478, 34, 17]},
+                    ]
+                if "OrdDailyCard" in name:
+                    if swallowed["clicks"] < 2:
+                        return [
+                            {"text": "黑月工作人员", "box": [254, 369, 112, 23]},
+                            {"text": "运输订单", "box": [786, 305, 90, 29]},
+                            {"text": "每周订单", "box": [790, 391, 83, 25]},
+                            {"text": "交谈", "box": [788, 471, 48, 28]},
+                        ]
+                    return [{"text": "需求物资", "box": [460, 210, 90, 24]}, {"text": "牛仔布", "box": [760, 271, 64, 28]}]
+                return []
+
+            def fake_tap_retry(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                taps_retry.append(coord)
+                if "TapOrdersDaily" in name:
+                    swallowed["clicks"] += 1
+                return True
+
+            with (
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_retry),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap_retry),
+            ):
+                img_r, entered_r, legacy_r, aborted_r = ppa._enter_daily_orders_screen(
+                    _FakeCtx(),
+                    [{"text": "黑月订单", "box": [880, 650, 90, 30]}],
+                    "RegRetry_",
+                )
+            self.assertIsNotNone(img_r)
+            self.assertTrue(entered_r)
+            self.assertFalse(legacy_r)
+            self.assertFalse(aborted_r)
+            self.assertEqual(taps_retry[1:], [ORDERS_FOYER_DAILY_POINT, (831, 320)])
+
     def test_exchange_shop_ndarray_screencap_and_stage_isolation(self) -> None:
         from unittest import mock
         import numpy as np
@@ -810,7 +937,7 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
                     auto_scope="full_safe",
                     prefix="RegIso_",
                 )
-            self.assertEqual(ran, ["bld", "wh", "shop", "raw", "prod"])
+            self.assertEqual(ran, ["wh", "raw", "bld", "shop", "prod"])
             self.assertTrue(any(o.status == "failed" and o.action_type == "order_deliver" for o in receipt.skipped))
 
     def test_pan_and_find_room_checks_current_screen_before_swiping(self) -> None:
@@ -1631,6 +1758,11 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
         )
         self.assertTrue(mach_hs["huashi_blocked"])
         self.assertFalse(mach_hs["can_upgrade"])
+        mach_locked = parse_workshop_machine_upgrade_cost(
+            [{"text": "70M/30K", "box": [957, 681, 58, 17]}, {"text": "3K/300", "box": [1049, 680, 48, 20]}],
+            [{"text": "研发中心LV11解锁", "box": [1132, 660, 121, 18]}, {"text": "机器升级", "box": [1153, 640, 74, 22]}],
+        )
+        self.assertFalse(mach_locked["can_upgrade"])
 
         self.assertTrue(has_unset_workshop_leader([{"text": "车间组长 未设置"}]))
         self.assertFalse(has_unset_workshop_leader([{"text": "车间组长 鼹鼠"}]))
@@ -2409,6 +2541,1823 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
             self.assertIsNone(stall_pt)
             self.assertEqual(stall_st, "pan_stalled")
             self.assertEqual(len(swipes_stall), 2)
+
+    def test_raw_claim_predeposit_skip_and_remote_checkin_guard_regressions(self) -> None:
+        from unittest import mock
+
+        import numpy as np
+
+        from maa_resonance.logic.planning import (
+            PRISON_REWARD_DISMISS_POINT,
+            RAW_PREDEPOSIT_BTN_POINT,
+            find_raw_prod_claim_points,
+            find_zoomed_room_claim_points,
+            has_overview_room_claim_badge,
+            has_prisoner_checkin_pending_preview,
+            is_claimable_badge_text,
+            is_prison_reward_popup_entries,
+            is_warehouse_full_hint_entries,
+            parse_raw_prod_warehouse_usage,
+            should_predeposit_raw_workshop,
+            snapshot_from_account_payload,
+        )
+
+        with self.subTest("pure_helpers"):
+            for ok_badge in ("可领取", "可银取", "可辐取", "山可销取", "山可箱取"):
+                self.assertTrue(is_claimable_badge_text(ok_badge), ok_badge)
+            for no_badge in ("已领取", "无法领取", "不可领取", "项取", ""):
+                self.assertFalse(is_claimable_badge_text(no_badge), no_badge)
+
+            self.assertEqual(
+                find_zoomed_room_claim_points([{"text": "可领取", "box": [108, 297, 93, 28]}]),
+                ((154, 359), (154, 311)),
+            )
+            self.assertEqual(find_zoomed_room_claim_points([{"text": "已领取", "box": [108, 297, 93, 28]}]), (None, None))
+            self.assertEqual(
+                find_raw_prod_claim_points([{"text": "可领取", "box": [238, 244, 78, 19]}]),
+                ((277, 307), (277, 254)),
+            )
+            self.assertEqual(find_raw_prod_claim_points([{"text": "已领取", "box": [238, 244, 78, 19]}]), (None, None))
+            self.assertEqual(
+                parse_raw_prod_warehouse_usage([{"text": "原料仓库容量"}, {"text": "150/400"}]),
+                (150, 400),
+            )
+            self.assertEqual(parse_raw_prod_warehouse_usage([{"text": "原料仓库容量"}]), (None, None))
+
+            ov_live = [
+                {"text": "缝纫工具原料车间LV2", "box": [333, 229, 180, 19]},
+                {"text": "可银取", "box": [333, 249, 48, 22]},
+                {"text": "动物纤维原料车间LV1", "box": [685, 111, 176, 19]},
+                {"text": "人造纤维原料车间LV2", "box": [698, 229, 168, 19]},
+                {"text": "可领取", "box": [686, 248, 51, 23]},
+            ]
+            self.assertTrue(has_overview_room_claim_badge(ov_live, ("缝纫工具原料车间",)))
+            self.assertTrue(has_overview_room_claim_badge(ov_live, ("人造纤维原料车间",)))
+            self.assertFalse(has_overview_room_claim_badge(ov_live, ("动物纤维原料车间",)))
+
+            self.assertTrue(is_prison_reward_popup_entries([{"text": "获得物品"}, {"text": "点击空白处关闭"}]))
+            self.assertFalse(is_prison_reward_popup_entries([{"text": "生产"}]))
+            self.assertTrue(is_warehouse_full_hint_entries([{"text": "原料仓库已满，无法领取"}]))
+            self.assertFalse(is_warehouse_full_hint_entries([{"text": "缝纫工具原料车间"}]))
+
+            self.assertEqual(
+                should_predeposit_raw_workshop(489_693, 500_000, is_running=True),
+                (False, "already_running"),
+            )
+            self.assertEqual(
+                should_predeposit_raw_workshop(489_693, 500_000, is_running=False),
+                (False, "balance_sufficient"),
+            )
+            self.assertEqual(
+                should_predeposit_raw_workshop(100_000, 500_000, is_running=False),
+                (True, "need_refill"),
+            )
+            self.assertEqual(
+                should_predeposit_raw_workshop(None, 500_000, is_running=False),
+                (False, "invalid_or_unknown"),
+            )
+
+            self.assertTrue(
+                has_prisoner_checkin_pending_preview(
+                    [{"text": "未整顿囚犯数量 6-6/ 32 整顿中囚犯数量 11+6/ 24"}]
+                )
+            )
+            self.assertFalse(
+                has_prisoner_checkin_pending_preview(
+                    [{"text": "未整顿囚犯数量 4/ 32 整顿中囚犯数量 11/ 24"}]
+                )
+            )
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+            class _FakeCtx:
+                pass
+
+            snap = snapshot_from_account_payload(
+                {
+                    "uid": "8820083699",
+                    "wallet": {"coins": 58_603_804, "huashi": 7915},
+                    "prison": {
+                        "level": 8,
+                        "prisoners_current": 11,
+                        "prisoners_capacity": 24,
+                        "raw_warehouse_used": 0,
+                        "production_workshop_count": 2,
+                        "buildings": {"raw_sewing": 2},
+                    },
+                }
+            )
+            frame_a = np.zeros((720, 1280, 3), dtype=np.uint8)
+            frame_b = np.ones((720, 1280, 3), dtype=np.uint8)
+
+            # A. 进「生产」详情页后点击左侧 (277, 307) 收取并关掉获得物品弹窗、同步仓库用量 150->340，不再误点总览放大齿轮
+            with self.subTest("claim_popup_and_skip_running_predeposit"):
+                taps: list[tuple[str, tuple[int, int]]] = []
+                state = ppa._ExecState(
+                    live_coins=58_603_804,
+                    live_tickets=1800,
+                    huashi_baseline=7915,
+                    reserve_coins=50_000_000,
+                    entry_source="ok_drawer",
+                )
+                claimed_flag = False
+                popup_dismissed = False
+
+                def fake_screencap(_ctx):
+                    return frame_b if claimed_flag else frame_a
+
+                def fake_tap(_ctx, name, pt):
+                    nonlocal claimed_flag, popup_dismissed
+                    coord = (int(pt[0]), int(pt[1]))
+                    taps.append((name, coord))
+                    if "RawPanelClaimIcon" in name:
+                        claimed_flag = True
+                    elif "RawPanelClaimDismiss" in name:
+                        popup_dismissed = True
+                    return True
+
+                def fake_ocr(_ctx, _img, name, _roi):
+                    if "PreBubble_" in name:
+                        return [{"text": "生产", "box": [786, 301, 52, 32]}]
+                    if "RawPanelClaimChk_" in name:
+                        return [{"text": "可领取", "box": [238, 244, 78, 19]}]
+                    if "RawPanelWhBefore_" in name:
+                        return [{"text": "原料仓库容量"}, {"text": "150/400"}]
+                    if "RawPanelWhAfter_" in name:
+                        return [{"text": "原料仓库容量"}, {"text": "340/400" if claimed_flag else "150/400"}]
+                    if "RawPanelClaimReward_" in name:
+                        return [{"text": "获得物品"}, {"text": "点击空白处关闭"}]
+                    if "RawPanelClaimDismissChk_" in name:
+                        return [] if popup_dismissed else [{"text": "获得物品"}]
+                    if "PreBal_" in name:
+                        return [{"text": "盟币存量 489693"}]
+                    if "RawAct_" in name:
+                        return [{"text": "终止"}, {"text": "加速"}]
+                    if "RawWorkers_" in name:
+                        return [{"text": "工作名单2/7"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_pan_and_find_room", return_value=((410, 260), "ok")),
+                    mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", side_effect=fake_screencap),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr),
+                    mock.patch.object(ppa, "tap_point", side_effect=fake_tap),
+                ):
+                    ppa._exec_predeposit_raw_workshops(_FakeCtx(), state, snap, 500_000, "T_")
+
+                self.assertIn(("T_RawPanelClaimIcon_raw_sewing", (277, 307)), taps)
+                self.assertIn(("T_RawPanelClaimDismiss_raw_sewing_Icon_0", PRISON_REWARD_DISMISS_POINT), taps)
+                self.assertFalse(any("RawClaimGear" in n for n, _ in taps))
+                self.assertFalse(any(coord == RAW_PREDEPOSIT_BTN_POINT for _, coord in taps))
+                self.assertTrue(any(o.action_type == "raw_claim" and o.status == "executed" for o in state.executed))
+                self.assertEqual(snap.prison.raw_warehouse_used, 340)
+                self.assertEqual(snap.prison.raw_warehouse_cap, 400)
+                self.assertFalse(any(o.action_type == "raw_predeposit" for o in state.skipped))
+
+            # B. 无获得物品弹窗时通过生产页「可领取」消失确认收取成功，停工但存量>=50%亦不点预存
+            with self.subTest("claim_direct_vanish_and_balance_sufficient"):
+                taps_b: list[tuple[str, tuple[int, int]]] = []
+                state_b = ppa._ExecState(
+                    live_coins=58_603_804,
+                    live_tickets=1800,
+                    huashi_baseline=7915,
+                    reserve_coins=50_000_000,
+                    enabled_modules=frozenset({"raw_predeposit"}),
+                )
+                claimed_b = False
+
+                def fake_tap_b(_ctx, name, pt):
+                    nonlocal claimed_b
+                    taps_b.append((name, (int(pt[0]), int(pt[1]))))
+                    if "RawPanelClaimIcon" in name:
+                        claimed_b = True
+                    return True
+
+                def fake_ocr_b(_ctx, _img, name, _roi):
+                    if "PreBubble_" in name:
+                        return [{"text": "生产", "box": [786, 301, 52, 32]}]
+                    if "RawPanelClaimChk_" in name:
+                        return [{"text": "可领取", "box": [238, 244, 78, 19]}]
+                    if "RawPanelClaimAfter_" in name:
+                        return [] if claimed_b else [{"text": "可领取", "box": [238, 244, 78, 19]}]
+                    if "RawPanelWhBefore_" in name:
+                        return [{"text": "150/400"}]
+                    if "RawPanelWhAfter_" in name:
+                        return [{"text": "220/400" if claimed_b else "150/400"}]
+                    if "PreBal_" in name:
+                        return [{"text": "489693"}]
+                    if "RawAct_" in name:
+                        return [{"text": "开始生产"}]
+                    if "RawWorkers_" in name:
+                        return [{"text": "工作名单2/7"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_pan_and_find_room", return_value=((410, 260), "ok")),
+                    mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", side_effect=lambda _c: frame_b if claimed_b else frame_a),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_b),
+                    mock.patch.object(ppa, "tap_point", side_effect=fake_tap_b),
+                ):
+                    ppa._exec_predeposit_raw_workshops(_FakeCtx(), state_b, snap, 500_000, "T2_")
+
+                self.assertIn(("T2_RawPanelClaimIcon_raw_sewing", (277, 307)), taps_b)
+                self.assertFalse(any(coord == RAW_PREDEPOSIT_BTN_POINT for _, coord in taps_b))
+                self.assertTrue(any(o.action_type == "raw_claim" and o.status == "executed" for o in state_b.executed))
+
+            # C. 仓库已满或点击后状态未变化时诚实记 skipped，不报假成功
+            with self.subTest("claim_warehouse_full_not_fake_success"):
+                taps_full: list[tuple[str, tuple[int, int]]] = []
+                state_full = ppa._ExecState(
+                    live_coins=58_603_804,
+                    live_tickets=1800,
+                    huashi_baseline=7915,
+                    reserve_coins=50_000_000,
+                    enabled_modules=frozenset({"raw_predeposit"}),
+                )
+
+                def fake_ocr_full(_ctx, _img, name, _roi):
+                    if "PreBubble_" in name:
+                        return [{"text": "生产", "box": [786, 301, 52, 32]}]
+                    if "RawPanelClaimChk_" in name or "RawPanelClaimAfter_" in name:
+                        return [{"text": "可领取", "box": [238, 244, 78, 19]}]
+                    if "RawPanelWhBefore_" in name or "RawPanelWhAfter_" in name:
+                        return [{"text": "400/400"}]
+                    if "PreBal_" in name:
+                        return [{"text": "489693"}]
+                    if "RawAct_" in name:
+                        return [{"text": "终止"}]
+                    if "RawWorkers_" in name:
+                        return [{"text": "工作名单2/7"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_pan_and_find_room", return_value=((410, 260), "ok")),
+                    mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", return_value=frame_a),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_full),
+                    mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: taps_full.append((n, (int(p[0]), int(p[1])))) or True),
+                ):
+                    ppa._exec_predeposit_raw_workshops(_FakeCtx(), state_full, snap, 500_000, "TFull_")
+
+                self.assertEqual(len([o for o in state_full.executed if o.action_type == "raw_claim"]), 0)
+                self.assertTrue(any(o.action_type == "raw_claim" and o.status == "skipped" and "已满" in o.detail for o in state_full.skipped))
+
+            # C. 异地抽屉办理入住停在 6-6/32 11+6/24 预览态 -> 不报假成功、不递增 prisoners_checked_in
+            with self.subTest("remote_checkin_preview_not_fake_success"):
+                state_c = ppa._ExecState(
+                    live_coins=58_603_804,
+                    live_tickets=1800,
+                    huashi_baseline=7915,
+                    reserve_coins=50_000_000,
+                    entry_source="ok_drawer",
+                )
+
+                def fake_ocr_c(_ctx, _img, name, _roi):
+                    if "RosterBtn_" in name:
+                        return [{"text": "办理囚犯入住", "box": [1074, 675, 161, 22]}]
+                    if "CheckinStatus_" in name:
+                        return [{"text": "未整顿囚犯数量 6/ 32"}, {"text": "整顿中囚犯数量 11/ 24"}]
+                    if "CheckinPostStatus" in name:
+                        return [{"text": "未整顿囚犯数量 6-6/ 32 整顿中囚犯数量 11+6/ 24"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", return_value=frame_a),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_c),
+                    mock.patch.object(ppa, "tap_point", return_value=True),
+                ):
+                    ppa._exec_checkin_prisoners(_FakeCtx(), state_c, snap, "Ck_")
+
+                self.assertEqual(state_c.prisoners_checked_in, 0)
+                self.assertEqual(state_c.executed, [])
+                self.assertTrue(
+                    any(
+                        o.action_type == "prisoner_checkin"
+                        and o.status == "skipped"
+                        and "云岫桥基地" in o.detail
+                        for o in state_c.skipped
+                    )
+                )
+
+    def test_prison_fix_batch_raw_lv_warehouse_and_stage_order(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PRISON_BACK_POINT,
+            PRISON_TOP_LEVEL_BADGE_POINT,
+            PRISON_TOP_LEVEL_RED_DOT_ROI,
+            PRISON_REWARD_DISMISS_POINT,
+            PRISON_RIGHT_WING_PAN_SWIPE,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            WAREHOUSE_MODAL_COIN_PATCH_ROI,
+            WAREHOUSE_MODAL_MAX_POINT,
+            WAREHOUSE_MODAL_PLUS1_POINT,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            compute_warehouse_slider_x,
+            has_red_notification_dot,
+            is_constructing_bubble_entries,
+            parse_warehouse_modal_qty,
+            plan_prison,
+        )
+
+        # 1. 纯函数：仓库滑条、1/0 数量、红点检测、施工气泡判断
+        self.assertEqual(parse_warehouse_modal_qty([{"text": "1/0", "box": [616, 352, 47, 27]}]), (1, 0))
+        self.assertEqual(parse_warehouse_modal_qty([{"text": "45/100"}]), (45, 100))
+        self.assertEqual(compute_warehouse_slider_x(1, 100), 507)
+        self.assertEqual(compute_warehouse_slider_x(100, 100), 773)
+        self.assertGreater(compute_warehouse_slider_x(50, 100), 620)
+        self.assertTrue(is_constructing_bubble_entries([{"text": "加速"}, {"text": "立即完成"}]))
+        self.assertFalse(is_constructing_bubble_entries([{"text": "生产"}, {"text": "建设"}]))
+
+        dark_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+        self.assertFalse(has_red_notification_dot(dark_img, PRISON_TOP_LEVEL_RED_DOT_ROI))
+        red_img = dark_img.copy()
+        rx, ry, rw, rh = PRISON_TOP_LEVEL_RED_DOT_ROI
+        red_img[ry + 6 : ry + 14, rx + 6 : rx + 14] = (20, 20, 230)
+        self.assertTrue(has_red_notification_dot(red_img, PRISON_TOP_LEVEL_RED_DOT_ROI))
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            class _FakeCtx:
+                pass
+
+            snap = AccountSnapshot(
+                uid="fix_batch_test",
+                wallet=WalletSnapshot(coins=70_885_293, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=9,
+                    work_tickets=3_000,
+                    prisoners_current=18,
+                    prisoners_capacity=24,
+                    production_workshop_count=2,
+                    buildings={"research_center": 7, "power_center": 8, "raw_plant": 2, "raw_synthetic": 2},
+                ),
+            )
+            opts = PrisonPlanOptions(reserve_coins=30_000_000)
+            report = plan_prison(snap, opts)
+            plan = build_prison_execution_plan(snap, report, opts)
+
+            # 2. 下缘裁切改用上推，且识别「造纤维原料车间LV2」别名与「事项一览」右上防遮挡
+            pt_occ, st_occ = ppa._find_room_in_overview_grid(
+                [{"text": "2号生产车间", "box": [1048, 125, 110, 24]}],
+                ("2号生产车间",),
+            )
+            self.assertIsNone(pt_occ)
+            self.assertEqual(st_occ, "edge_clipped_right")
+
+            swipes_raw: list[tuple[tuple[int, int], tuple[int, int]]] = []
+            scan_step = {"n": 0}
+
+            def fake_ocr_edge(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "造纤维原料车间LV2", "box": [692, 545, 174, 19]}]
+                scan_step["n"] += 1
+                return [{"text": "造纤维原料车间LV2", "box": [692, 340, 174, 19]}]
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=dark_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_edge),
+                mock.patch.object(
+                    ppa,
+                    "swipe_points",
+                    side_effect=lambda _c, _n, s, e, **_kw: swipes_raw.append((s, e)) or True,
+                ),
+            ):
+                pt_raw, st_raw = ppa._pan_and_find_room(
+                    _FakeCtx(),
+                    "EdgeRaw_",
+                    PRISON_RIGHT_WING_PAN_SWIPE,
+                    ("人造纤维原料车间", "人造纤维车间", "造纤维原料车间", "造纤维车间"),
+                )
+            self.assertEqual(st_raw, "ok")
+            self.assertIsNotNone(pt_raw)
+            self.assertEqual(swipes_raw[0], ((640, 560), (640, 220)))
+
+            # 3. 原料车间正在施工升级中（仅弹 加速/立即完成）-> 安全跳过且绝不点击加速/立即完成
+            taps_const: list[tuple[str, tuple[int, int]]] = []
+            state_const = ppa._ExecState(70_885_293, 3_000, 4_895, 30_000_000)
+            snap_plant = snap.model_copy(
+                update={"prison": snap.prison.model_copy(update={"buildings": {"raw_plant": 2}})}
+            )
+
+            def fake_ocr_const(_ctx, _img, name, _roi):
+                if "PreBubble_" in name:
+                    return [
+                        {"text": "加速", "box": [789, 298, 46, 28]},
+                        {"text": "立即完成", "box": [773, 357, 85, 26]},
+                    ]
+                if "Top" in name:
+                    return [{"text": "整顿中心 LV9"}]
+                if "Dock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_pan_and_find_room", return_value=((420, 310), "ok")),
+                mock.patch.object(ppa, "_is_on_prison_overview", return_value=False),
+                mock.patch.object(ppa, "_unzoom_room_to_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=dark_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_const),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: taps_const.append((n, (int(p[0]), int(p[1])))) or True),
+            ):
+                ppa._exec_predeposit_raw_workshops(_FakeCtx(), state_const, snap_plant, 500_000, "Const_")
+
+            self.assertFalse(any("TapPreProd" in n for n, _ in taps_const))
+            self.assertTrue(any("正在施工升级中" in s.detail for s in state_const.skipped))
+
+            # 4. LV9 顶栏红点等级奖励：无红点跳过；有红点时点击领取奖励、关获得弹窗并点左上角返回退出
+            taps_no_dot: list[str] = []
+            state_lv0 = ppa._ExecState(70_885_293, 3_000, 4_895, 30_000_000)
+            with (
+                mock.patch.object(ppa, "safe_screencap", return_value=dark_img),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, _p: taps_no_dot.append(n) or True),
+            ):
+                ppa._exec_claim_level_rewards(_FakeCtx(), state_lv0, "NoDot_")
+            self.assertEqual(taps_no_dot, [])
+
+            taps_lv: list[tuple[str, tuple[int, int]]] = []
+            lv_claimed = {"done": False}
+            state_lv = ppa._ExecState(70_885_293, 3_000, 4_895, 30_000_000)
+
+            def fake_tap_lv(_ctx, n, pt):
+                taps_lv.append((n, (int(pt[0]), int(pt[1]))))
+                if "TapLvClaim" in n:
+                    lv_claimed["done"] = True
+                return True
+
+            def fake_ocr_lv(_ctx, _img, name, _roi):
+                if "LvModalHdr" in name:
+                    return [{"text": "整顿中心等级奖励", "box": [772, 47, 200, 27]}]
+                if "LvClaimChk" in name:
+                    return [] if lv_claimed["done"] else [{"text": "领取奖励", "box": [830, 645, 83, 24]}]
+                if "LvRewardPop" in name:
+                    return [{"text": "获得物品", "box": [550, 180, 120, 32]}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=red_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_lv),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap_lv),
+                mock.patch.object(ppa, "_back_to_prison_overview", side_effect=lambda _c, n: taps_lv.append((n, PRISON_BACK_POINT)) or True),
+            ):
+                ppa._exec_claim_level_rewards(_FakeCtx(), state_lv, "Lv_")
+
+            self.assertIn(("Lv_TapLvBadge", PRISON_TOP_LEVEL_BADGE_POINT), taps_lv)
+            self.assertIn(("Lv_TapLvClaim_0", (872, 657)), taps_lv)
+            self.assertIn(("Lv_LvRewardDismiss_0", PRISON_REWARD_DISMISS_POINT), taps_lv)
+            self.assertIn(("Lv_LvRewardDone", PRISON_BACK_POINT), taps_lv)
+            self.assertTrue(any(o.action_type == "level_reward_claim" for o in state_lv.executed))
+
+            # 5. 仓库扩容批量化：剩余0次/1/0秒跳过；充足预算点「最多」一次完成；超预算强制取消
+            safe_wh_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+            cx, cy, cw, ch = WAREHOUSE_MODAL_COIN_PATCH_ROI
+            safe_wh_img[cy : cy + ch, cx : cx + cw] = 245
+
+            # 5a. 剩余0次 + 1/0 立刻取消跳过，绝不点最多/确定
+            taps_zero: list[tuple[str, tuple[int, int]]] = []
+            state_zero = ppa._ExecState(70_885_293, 3_000, 4_895, 30_000_000)
+
+            def fake_ocr_wh_zero(_ctx, _img, name, _roi):
+                if "WhExecDock" in name or "BackDock" in name:
+                    return [{"text": "仓库", "box": [55, 600, 40, 24]}]
+                if "WhChk" in name:
+                    return [
+                        {"text": "原料仓库 0/400", "box": [220, 130, 160, 28]},
+                        {"text": "成品仓库 0/400", "box": [640, 130, 160, 28]},
+                    ]
+                if "WhModalTabs" in name:
+                    return [{"text": "10000", "box": [486, 436, 64, 25]}, {"text": "剩余0次", "box": [463, 497, 71, 25]}]
+                if "WhInitQty" in name:
+                    return [{"text": "1/0", "box": [616, 352, 47, 27]}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV9"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=safe_wh_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_wh_zero),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: taps_zero.append((n, (int(p[0]), int(p[1])))) or True),
+            ):
+                ppa._exec_expand_warehouses_coins_only(_FakeCtx(), state_zero, "CaseZero_")
+            self.assertEqual(state_zero.live_coins, 70_885_293)
+            self.assertTrue(any("WhCancelEmpty" in n for n, _ in taps_zero))
+            self.assertFalse(any("WhConfirm" in n or "_WhMax_" in n for n, _ in taps_zero))
+
+            # 5b. 剩余50次、总上限100、预算充足 -> 点「最多」一次直买 50 次
+            taps_max: list[tuple[str, tuple[int, int]]] = []
+            state_max = ppa._ExecState(70_885_293, 3_000, 4_895, 30_000_000, warehouse_batch_cap=10)
+            max_clicked = {"原料仓库扩容": False, "成品仓库扩容": False}
+
+            def fake_tap_wh_max(_ctx, name, pt):
+                taps_max.append((name, (int(pt[0]), int(pt[1]))))
+                if "_WhMax_原料仓库扩容" in name:
+                    max_clicked["原料仓库扩容"] = True
+                elif "_WhMax_成品仓库扩容" in name:
+                    max_clicked["成品仓库扩容"] = True
+                return True
+
+            def fake_ocr_wh_max(_ctx, _img, name, _roi):
+                if "WhExecDock" in name or "BackDock" in name:
+                    return [{"text": "仓库", "box": [55, 600, 40, 24]}]
+                if "WhChk" in name or "WhExitWhChk" in name:
+                    return [
+                        {"text": "原料仓库 0/400", "box": [220, 130, 160, 28]},
+                        {"text": "成品仓库 0/400", "box": [640, 130, 160, 28]},
+                    ]
+                if "WhModalTabs" in name or "WhReChk" in name:
+                    return [{"text": "10000", "box": [486, 436, 64, 25]}, {"text": "剩余50次", "box": [463, 497, 71, 25]}]
+                if "WhInitQty" in name:
+                    return [{"text": "1/50"}]
+                if "WhPreQty_原料仓库扩容" in name:
+                    return [{"text": "50/50" if max_clicked["原料仓库扩容"] else "1/50"}]
+                if "WhPreQty_成品仓库扩容" in name:
+                    return [{"text": "50/50" if max_clicked["成品仓库扩容"] else "1/50"}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV9"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=safe_wh_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_wh_max),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap_wh_max),
+            ):
+                ppa._exec_expand_warehouses_coins_only(_FakeCtx(), state_max, "CaseMax_")
+            self.assertEqual([pt for n, pt in taps_max if "_WhMax_" in n], [WAREHOUSE_MODAL_MAX_POINT, WAREHOUSE_MODAL_MAX_POINT])
+            self.assertFalse(any(pt == WAREHOUSE_MODAL_PLUS1_POINT for _, pt in taps_max))
+            self.assertEqual(state_max.live_coins, 70_885_293 - 1_000_000)
+
+            # 5c. 滑块超预算（剩余100次、预算允许25次，假装滑到50/100）-> 必须强制取消绝不点确定
+            taps_over: list[str] = []
+            state_over = ppa._ExecState(30_250_000, 3_000, 4_895, 30_000_000, warehouse_batch_cap=10)
+
+            def fake_ocr_wh_over(_ctx, _img, name, _roi):
+                if "WhExecDock" in name or "BackDock" in name:
+                    return [{"text": "仓库", "box": [55, 600, 40, 24]}]
+                if "WhChk" in name or "WhExitWhChk" in name:
+                    return [
+                        {"text": "原料仓库 0/400", "box": [220, 130, 160, 28]},
+                        {"text": "成品仓库 0/400", "box": [640, 130, 160, 28]},
+                    ]
+                if "WhModalTabs" in name or "WhReChk" in name:
+                    return [{"text": "10000", "box": [486, 436, 64, 25]}, {"text": "剩余100次", "box": [463, 497, 71, 25]}]
+                if "WhInitQty" in name:
+                    return [{"text": "1/100"}]
+                if "WhSlidQty" in name or "WhPreQty" in name:
+                    return [{"text": "50/100"}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV9"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=safe_wh_img),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "swipe_points", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_wh_over),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, _p: taps_over.append(n) or True),
+            ):
+                ppa._exec_expand_warehouses_coins_only(_FakeCtx(), state_over, "CaseOver_")
+            self.assertEqual(state_over.live_coins, 30_250_000)
+            self.assertFalse(any("WhConfirm" in n for n in taps_over))
+            self.assertTrue(any("WhCancelOverBudget" in n for n in taps_over))
+
+            # 6. 全流程阶段执行顺序：领奖 -> 入住 -> 财务 -> 扩仓 -> 原料 -> 升级 -> 兑换 -> 生产 -> 交单
+            order_trace: list[str] = []
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_ensure_on_prison_overview", return_value=True),
+                mock.patch.object(ppa, "_exec_claim_todo_tasks", side_effect=lambda *a: order_trace.append("todo")),
+                mock.patch.object(ppa, "_exec_checkin_prisoners", side_effect=lambda *a: order_trace.append("checkin")),
+                mock.patch.object(ppa, "_exec_ensure_finance_auto_refill", side_effect=lambda *a: order_trace.append("fin")),
+                mock.patch.object(ppa, "_exec_expand_warehouses_coins_only", side_effect=lambda *a: order_trace.append("wh")),
+                mock.patch.object(ppa, "_exec_predeposit_raw_workshops", side_effect=lambda *a: order_trace.append("raw")),
+                mock.patch.object(ppa, "_exec_upgrade_core_buildings", side_effect=lambda *a: order_trace.append("bld")),
+                mock.patch.object(ppa, "_exec_exchange_rush_recipes", side_effect=lambda *a: order_trace.append("shop")),
+                mock.patch.object(ppa, "_exec_start_workshop_production", side_effect=lambda *a: order_trace.append("prod")),
+                mock.patch.object(ppa, "_exec_deliver_orders", side_effect=lambda *a: order_trace.append("ord")),
+            ):
+                ppa._execute_safe_auto_actions(
+                    _FakeCtx(),
+                    snapshot=snap,
+                    prison_report=report,
+                    execution_plan=plan,
+                    auto_scope="full_safe",
+                    prefix="OrdSeq_",
+                )
+            self.assertEqual(order_trace, ["todo", "checkin", "fin", "wh", "raw", "bld", "shop", "prod", "ord"])
+
+    def test_prison_lag_redundancy_and_page_identity_guards(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PRISON_REWARD_DISMISS_POINT,
+            PROD_READY_MAT_ROW_ROI,
+            PrisonSnapshot,
+            RAW_PREDEPOSIT_BTN_POINT,
+            RAW_PROD_PICKER_CARD_CENTERS,
+            WalletSnapshot,
+            is_prison_reward_popup_entries,
+            is_prisoner_picker_entries,
+            is_raw_prod_detail_entries,
+            parse_production_ready_panel,
+        )
+
+        # 1. 「制作完成」弹窗判定 + 20:43:29.711 白字充足误识 'Q' 防误杀
+        self.assertTrue(is_prison_reward_popup_entries([{"text": "制作完成"}]))
+        white_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+        mx, my, mw, mh = PROD_READY_MAT_ROW_ROI
+        white_img[my + 4 : my + 16, mx + 12 : mx + 36] = (235, 235, 235)
+        q_entries = [
+            {"text": "2小时", "box": [789, 654, 89, 32]},
+            {"text": "Q", "box": [801, 624, 16, 7]},
+            {"text": "所需材料", "box": [921, 525, 70, 23]},
+            {"text": "确定", "box": [1156, 655, 54, 35]},
+            {"text": "24", "box": [1160, 563, 50, 49]},
+        ]
+        self.assertTrue(parse_production_ready_panel(q_entries, image=white_img)["materials_sufficient"])
+        red_img = white_img.copy()
+        red_img[my + 6 : my + 16, mx + 15 : mx + 30] = (25, 25, 230)
+        self.assertFalse(parse_production_ready_panel(q_entries, image=red_img)["materials_sufficient"])
+
+        # 2. 严格页面身份校验：禁止总览当原料页、禁止原料生产页当选人页
+        self.assertFalse(
+            is_raw_prod_detail_entries(
+                [{"text": "仓库"}, {"text": "订单站"}, {"text": "生活技能"}, {"text": "兑换商店"}],
+                [{"text": "700"}],
+                [],
+            )
+        )
+        self.assertTrue(is_raw_prod_detail_entries([{"text": "开始生产"}], [{"text": "工作名单0/6"}], []))
+        self.assertFalse(
+            is_prisoner_picker_entries(
+                [{"text": "482074"}],
+                [{"text": "铁盟币存量"}, {"text": "额外生产率"}, {"text": "2%"}],
+            )
+        )
+        self.assertTrue(
+            is_prisoner_picker_entries(
+                [{"text": "车间囚犯数量5/6"}],
+                [{"text": "刑期 26天"}, {"text": "000009"}],
+            )
+        )
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            class _FakeCtx:
+                pass
+
+            snap = AccountSnapshot(
+                uid="lag_guard_test",
+                wallet=WalletSnapshot(coins=70_625_293, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=9,
+                    prisoners_current=18,
+                    prisoners_capacity=24,
+                    production_workshop_count=2,
+                    buildings={"raw_sewing": 2},
+                ),
+            )
+
+            # 3. TapPreProd 卡顿时，PreBal 仅凭总览 '4' 不得放行；应自动重试 TapPreProd 并成功进页
+            with self.subTest("retry_raw_detail_when_overview_lag"):
+                entered_detail = {"ok": False}
+                taps: list[tuple[str, tuple[int, int]]] = []
+                state = ppa._ExecState(70_625_293, 3_000, 4_895, 50_000_000, raw_worker_mode="raw_priority")
+
+                def fake_tap(_ctx, name, pt):
+                    taps.append((name, (int(pt[0]), int(pt[1]))))
+                    if "TapPreProdRetry" in name:
+                        entered_detail["ok"] = True
+                    return True
+
+                def fake_ocr(_ctx, _img, name, _roi):
+                    if "PreBubble" in name:
+                        return [{"text": "生产", "box": [786, 300, 52, 34]}]
+                    if not entered_detail["ok"]:
+                        if "PreBal_" in name:
+                            return [{"text": "4", "box": [119, 414, 45, 23]}]
+                        if "RawAct_" in name:
+                            return [{"text": "仓库"}, {"text": "订单站"}, {"text": "生活技能"}]
+                        return []
+                    if "PreBal_" in name:
+                        return [{"text": "482074"}]
+                    if "RawAct_" in name:
+                        return [{"text": "终止"}, {"text": "加速"}]
+                    if "RawWorkers_" in name:
+                        return [{"text": "工作名单4/7"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_pan_and_find_room", return_value=((437, 272), "ok")),
+                    mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", return_value=white_img),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr),
+                    mock.patch.object(ppa, "tap_point", side_effect=fake_tap),
+                ):
+                    ppa._exec_predeposit_raw_workshops(_FakeCtx(), state, snap, 500_000, "LagDet_")
+
+                self.assertTrue(any("TapPreProdRetry_raw_sewing" in n for n, _ in taps))
+                self.assertFalse(any(coord == RAW_PREDEPOSIT_BTN_POINT for _, coord in taps))
+
+            # 4. RawSelPrisoner 被「制作完成」或卡顿吞没停留在生产页时，严禁盲点卡片中心
+            with self.subTest("abort_picker_when_still_on_raw_detail"):
+                taps2: list[tuple[str, tuple[int, int]]] = []
+                state2 = ppa._ExecState(70_625_293, 3_000, 4_895, 50_000_000, raw_worker_mode="raw_priority")
+
+                def fake_ocr2(_ctx, _img, name, _roi):
+                    if "PreBubble_" in name:
+                        return [{"text": "生产", "box": [786, 300, 52, 34]}]
+                    if "PreBal_" in name:
+                        return [{"text": "482074"}]
+                    if "RawAct_" in name:
+                        return [{"text": "开始生产"}]
+                    if "RawWorkers_" in name:
+                        return [{"text": "0/7"}]
+                    if "RawPickPopChk_" in name:
+                        return [{"text": "制作完成"}]
+                    if "RawPickGrid_" in name:
+                        return [{"text": "铁盟币存量"}, {"text": "额外生产率"}, {"text": "2%"}]
+                    if "RawPickCnt_" in name:
+                        return [{"text": "482074"}]
+                    return []
+
+                with (
+                    mock.patch.object(ppa, "is_stopping", return_value=False),
+                    mock.patch.object(ppa, "_pan_and_find_room", return_value=((437, 272), "ok")),
+                    mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                    mock.patch.object(ppa, "safe_screencap", return_value=white_img),
+                    mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                    mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr2),
+                    mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: taps2.append((n, (int(p[0]), int(p[1])))) or True),
+                ):
+                    ppa._exec_predeposit_raw_workshops(_FakeCtx(), state2, snap, 500_000, "NoBlindPick_")
+
+                self.assertTrue(any("RawPickDismissPop_raw_sewing" in n for n, _ in taps2))
+                self.assertTrue(any("RawSelPrisonerRetry_raw_sewing" in n for n, _ in taps2))
+                self.assertFalse(any(coord in RAW_PROD_PICKER_CARD_CENTERS for _, coord in taps2))
+                self.assertTrue(any("中止选人防止空点" in s.detail for s in state2.skipped))
+
+    def test_workshop_claim_all_pagination_and_exit_guards(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PRISONER_PICKER_FILTER_BTN_POINT,
+            PRISONER_PICKER_FILTER_CONFIRM_POINT,
+            PRISONER_PICKER_FILTER_SPEC_ALL_POINT,
+            PRISONER_PICKER_FILTER_SPEC_CUT_POINT,
+            PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT,
+            PRISONER_PICKER_SCROLL_DOWN_SWIPE,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            RAW_PROD_PICKER_CONFIRM_POINT,
+            RAW_PROD_PICKER_QUICK_BTN_POINT,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            find_idle_prisoner_card_points,
+            find_workshop_claim_all_point,
+            has_workshop_accelerate_all,
+            has_workshop_leader_set,
+            is_prison_reward_popup_entries,
+            plan_prison,
+        )
+
+        # 1. 纯函数断言：全部领取 / 全部加速 / 实机顶栏组长 / 触碰空白 / 翻页选人
+        self.assertEqual(
+            find_workshop_claim_all_point([{"text": "全部领取", "box": [1168, 673, 75, 19]}]),
+            (1206, 634),
+        )
+        self.assertIsNone(find_workshop_claim_all_point([{"text": "车间编辑"}, {"text": "生产"}]))
+        self.assertTrue(has_workshop_accelerate_all([{"text": "全部加速", "box": [1185, 668, 84, 29]}]))
+        self.assertFalse(has_workshop_accelerate_all([{"text": "全部领取"}]))
+        self.assertTrue(
+            has_workshop_leader_set([{"text": "安全主管", "box": [852, 21, 76, 22]}, {"text": "生产违规事件下降5%"}])
+        )
+        self.assertFalse(has_workshop_leader_set([{"text": "车间组长"}, {"text": "未设置"}]))
+        self.assertFalse(has_workshop_leader_set([{"text": "车间组长"}]))
+        self.assertTrue(is_prison_reward_popup_entries([{"text": "触碰空白区域退出"}]))
+
+        scrolled_picked = find_idle_prisoner_card_points(
+            [
+                # 顶部半截裁切行 (cy < 195) 必须跳过
+                {"text": "1% 刑期 4天", "box": [70, 120, 90, 25]},
+                # 中行 col=0 忙碌，col=1 空闲
+                {"text": "7% 生产中", "box": [70, 275, 90, 25]},
+                {"text": "6% 刑期 8天", "box": [280, 275, 90, 25]},
+                # 底行 col=0 忙碌，col=2 和 col=3 空闲
+                {"text": "5% 生产中", "box": [70, 495, 90, 25]},
+                {"text": "4% 刑期 9天 织造", "box": [480, 495, 110, 25]},
+                {"text": "3% 刑期 5天", "box": [690, 495, 100, 25]},
+            ],
+            max_pick=2,
+            allow_scrolled_layout=True,
+        )
+        self.assertEqual(scrolled_picked, [(534, 515), (742, 515)])
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+            snap = AccountSnapshot(
+                uid="ws_guard_test",
+                wallet=WalletSnapshot(coins=60_000_000, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=11,
+                    work_tickets=5_000,
+                    prisoners_current=18,
+                    production_workshop_count=1,
+                    buildings={"research_center": 4, "power_center": 6},
+                ),
+            )
+            opts = PrisonPlanOptions(reserve_coins=30_000_000)
+            report = plan_prison(snap, opts)
+            plan = build_prison_execution_plan(snap, report, opts)
+
+            class _FakeCtx:
+                pass
+
+            # 2. 场景 A：存在「全部领取」-> 先领成品、关「制作完成」，刷新右移后的「生产」坐标 (1227, 634)
+            claimed = {"done": False}
+            taps_a: list[tuple[str, tuple[int, int]]] = []
+            state_a = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=0)
+
+            def fake_tap_a(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                taps_a.append((name, coord))
+                if "TapWsClaimAll" in name:
+                    claimed["done"] = True
+                return True
+
+            def fake_ocr_a(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsClaimPop0" in name:
+                    return [{"text": "制作完成"}, {"text": "触碰空白区域退出"}]
+                if "WsClaimPop" in name:
+                    return []
+                if "WsInterior" in name:
+                    if not claimed["done"]:
+                        return [
+                            {"text": "车间编辑", "box": [960, 673, 74, 21]},
+                            {"text": "生产", "box": [1067, 671, 45, 24]},
+                            {"text": "全部领取", "box": [1168, 673, 75, 19]},
+                        ]
+                    return [
+                        {"text": "车间编辑", "box": [1100, 665, 80, 34]},
+                        {"text": "生产", "box": [1202, 665, 50, 34]},
+                    ]
+                if "WsLeaderTop" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "ProdSel_" in name:
+                    return [{"text": "一键取消", "box": [1137, 482, 94, 24]}]
+                if "ProdCards_" in name:
+                    return [{"text": "牛仔布织造法", "box": [193, 665, 99, 19]}]
+                if "ReadyPanel_" in name or "DurChk_8_" in name:
+                    return [{"text": "确定", "box": [1150, 660, 64, 28]}, {"text": "100/80", "box": [900, 580, 60, 22]}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_a),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap_a),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state_a, snap, plan, "ClaimA_")
+
+            self.assertIn(("ClaimA_TapWsClaimAll_1号生产车间", (1206, 634)), taps_a)
+            self.assertIn(("ClaimA_TapProd_1号生产车间", (1227, 634)), taps_a)
+            self.assertFalse(any("TapWsEdit" in n for n, _ in taps_a))
+            self.assertEqual([e.action_type for e in state_a.executed], ["ws_claim_finished", "produce_good"])
+
+            # 3. 场景 B：快速编队改走「筛选(剪裁) -> 一键选中」直接满员 2/4 -> 4/4，首次 QtConfirm 被吞后重按恢复
+            qt_state = {"picked": 2, "confirm_clicks": 0, "in_qt": True}
+            taps_b: list[tuple[str, tuple[int, int]]] = []
+            swipes_b: list[tuple[tuple[int, int], tuple[int, int]]] = []
+            state_b = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=1)
+
+            def fake_tap_b(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                taps_b.append((name, coord))
+                if "QuickSpecTap" in name:
+                    qt_state["picked"] = 4
+                if "QtConfirm" in name:
+                    qt_state["confirm_clicks"] += 1
+                    if qt_state["confirm_clicks"] >= 2:
+                        qt_state["in_qt"] = False
+                return True
+
+            def fake_swipe_b(_ctx, _name, p0, p1, **_kw):
+                swipes_b.append((tuple(p0), tuple(p1)))
+                return True
+
+            def fake_ocr_b(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsInteriorEditExitChk" in name:
+                    return []
+                if "WsInterior" in name:
+                    return [{"text": "车间编辑", "box": [1100, 665, 80, 34]}, {"text": "生产", "box": [1202, 665, 50, 34]}]
+                if "WsLeaderTop" in name or "WsEditLeaderChk" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "WsEditChk" in name:
+                    return [] if (qt_state["in_qt"] and "TapQuickTeam" in [n.split("_")[1] for n, _ in taps_b]) else [
+                        {"text": "快速编队", "box": [80, 480, 80, 28]}
+                    ]
+                if "QtCnt" in name or "QuickSpecCnt" in name:
+                    return [{"text": f"车间囚犯数量{qt_state['picked']}/4", "box": [34, 659, 178, 21]}]
+                if "FltSpec_Modal" in name:
+                    return [
+                        {"text": "全部", "box": [330, 170, 62, 30]},
+                        {"text": "特长", "box": [190, 368, 52, 28]},
+                        {"text": "全部", "box": [330, 368, 62, 28]},
+                        {"text": "剪裁", "box": [491, 368, 62, 28]},
+                        {"text": "织造", "box": [654, 368, 62, 28]},
+                        {"text": "全部", "box": [330, 442, 62, 28]},
+                        {"text": "确认", "box": [922, 547, 62, 28]},
+                    ]
+                if "QuickSpecBtn" in name:
+                    return [{"text": "一键选中", "box": [870, 654, 124, 36]}]
+                if "ProdSel_" in name:
+                    return [{"text": "一键取消", "box": [1137, 482, 94, 24]}]
+                if "ProdCards_" in name:
+                    return [{"text": "牛仔布织造法", "box": [193, 665, 99, 19]}]
+                if "ReadyPanel_" in name or "DurChk_8_" in name:
+                    return [{"text": "确定", "box": [1150, 660, 64, 28]}, {"text": "100/80", "box": [900, 580, 60, 22]}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_b),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap_b),
+                mock.patch.object(ppa, "swipe_points", side_effect=fake_swipe_b),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state_b, snap, plan, "QtPage_")
+
+            self.assertNotIn(PRISONER_PICKER_SCROLL_DOWN_SWIPE, swipes_b)
+            self.assertIn(("QtPage_Qt_1号生产车间_FltSpec_Open", PRISONER_PICKER_FILTER_BTN_POINT), taps_b)
+            self.assertIn(("QtPage_Qt_1号生产车间_FltSpec_SpecAll", PRISONER_PICKER_FILTER_SPEC_ALL_POINT), taps_b)
+            self.assertIn(("QtPage_Qt_1号生产车间_FltSpec_SpecTarget", PRISONER_PICKER_FILTER_SPEC_CUT_POINT), taps_b)
+            self.assertIn(("QtPage_Qt_1号生产车间_FltSpec_Confirm", PRISONER_PICKER_FILTER_CONFIRM_POINT), taps_b)
+            self.assertIn(("QtPage_Qt_1号生产车间_QuickSpecTap", RAW_PROD_PICKER_QUICK_BTN_POINT), taps_b)
+            self.assertFalse(any("FltAll_" in n for n, _ in taps_b))
+            self.assertIn(("QtPage_QtConfirm_1号生产车间", RAW_PROD_PICKER_CONFIRM_POINT), taps_b)
+            self.assertIn(("QtPage_QtConfirmRetry_1号生产车间", RAW_PROD_PICKER_CONFIRM_POINT), taps_b)
+            self.assertEqual([e.action_type for e in state_b.executed], ["ws_assign_workers", "produce_good"])
+
+            # 4. 场景 C：WsEditBack 卡在车间编辑无法返回 3D 内景 -> 绝不点 TapProd
+            taps_c: list[str] = []
+            state_c = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=0)
+
+            def fake_ocr_c(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsInteriorEditExitChk" in name:
+                    return [{"text": "快速编队", "box": [80, 480, 80, 28]}]
+                if "WsInterior" in name:
+                    return [{"text": "车间编辑", "box": [1100, 665, 80, 34]}, {"text": "生产", "box": [1202, 665, 50, 34]}]
+                if "WsLeaderTop" in name or "WsEditLeaderChk" in name:
+                    return [{"text": "车间组长"}, {"text": "未设置"}]
+                if "WsEditChk" in name:
+                    return [{"text": "快速编队", "box": [80, 480, 80, 28]}]
+                if "QtCnt" in name:
+                    return [{"text": "囚犯 1/6", "box": [40, 660, 80, 26]}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_c),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, nm, _p: taps_c.append(nm) or True),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state_c, snap, plan, "StuckEd_")
+
+            self.assertFalse(any("TapProd" in n for n in taps_c))
+            self.assertTrue(any("退出车间编辑后未确认返回车间界面" in s.detail for s in state_c.skipped))
+
+            # 5. 场景 D：「全部加速」在场且车间编辑点不开 -> 不触发 TapWsEditRetry
+            taps_d: list[str] = []
+            state_d = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=1)
+
+            def fake_ocr_d(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsInterior" in name:
+                    return [
+                        {"text": "车间编辑", "box": [998, 668, 84, 29]},
+                        {"text": "生产", "box": [1106, 665, 56, 34]},
+                        {"text": "全部加速", "box": [1185, 668, 84, 29]},
+                    ]
+                if "WsLeaderTop" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_d),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, nm, _p: taps_d.append(nm) or True),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state_d, snap, plan, "AccelEd_")
+
+            self.assertIn("AccelEd_TapWsEdit_1号生产车间", taps_d)
+            self.assertFalse(any("TapWsEditRetry" in n for n in taps_d))
+
+            # 6. 场景 E：组长已设且无新入住，但「车间编辑」按钮右上角带空位红点 -> 仍进入快速编队
+            dot_frame = frame.copy()
+            dot_frame[588:612, 1152:1174] = (30, 30, 230)
+            taps_e: list[str] = []
+            state_e = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=0)
+
+            def fake_ocr_e(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsInterior" in name and "EditExitChk" not in name:
+                    return [{"text": "车间编辑", "box": [1100, 665, 80, 34]}, {"text": "生产", "box": [1202, 665, 50, 34]}]
+                if "WsLeaderTop" in name or "WsEditLeaderChk" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "WsEditChk" in name:
+                    return [{"text": "快速编队", "box": [80, 480, 80, 28]}]
+                if "QtCnt" in name:
+                    return [{"text": "囚犯 2/6", "box": [40, 660, 80, 26]}]
+                return fake_ocr_a(_ctx, _img, name, _roi)
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=dot_frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_e),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, nm, _p: taps_e.append(nm) or True),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state_e, snap, plan, "DotEd_")
+
+            self.assertIn("DotEd_TapWsEdit_1号生产车间", taps_e)
+            self.assertIn("DotEd_TapQuickTeam_1号生产车间", taps_e)
+
+            # 7. 场景 F：_pan_and_find_room 从底翼搜索上翼房间时，首滑未命中须继续第二次纵向拖拽（不被去重删掉）
+            pan_swipes_f: list[tuple[tuple[int, int], tuple[int, int]]] = []
+
+            def fake_swipe_f(_ctx, _name, p0, p1, **_kw):
+                pan_swipes_f.append((tuple(p0), tuple(p1)))
+                return True
+
+            def fake_ocr_f(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "原料仓库 LV1", "box": [300, 350, 120, 24]}]
+                if name.endswith("Grid"):
+                    return [{"text": "医务室 LV2", "box": [300, 250, 120, 24]}]
+                if "GridRec1" in name:
+                    return [{"text": "2号生产车间", "box": [849, 150, 101, 23]}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr_f),
+                mock.patch.object(ppa, "swipe_points", side_effect=fake_swipe_f),
+            ):
+                found_pt, found_status = ppa._pan_and_find_room(
+                    _FakeCtx(),
+                    "PanUp2_",
+                    ppa.PRISON_UPPER_WING_PAN_SWIPE,
+                    ("2号生产车间",),
+                )
+
+            self.assertIsNotNone(found_pt)
+            self.assertEqual(found_status, "ok")
+            self.assertEqual(pan_swipes_f, [((640, 220), (640, 560)), ((640, 190), (640, 570))])
+
+    def test_workshop_event_dorm_heal_and_infirmary_care(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            DORM_HEAL_ALL_FALLBACK,
+            INFIRMARY_REPORT_DISMISS_POINT,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            ROOM_BUBBLE_TOP_FALLBACK,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            find_dorm_heal_all_point,
+            find_infirmary_enter_bubble_point,
+            find_workshop_event_or_heal_button,
+            is_dorm_interior_entries,
+            is_infirmary_interior_entries,
+            is_infirmary_report_modal_entries,
+            plan_prison,
+        )
+
+        # 1. 6 个新纯函数正/负样本
+        self.assertEqual(
+            find_workshop_event_or_heal_button([{"text": "事件处理", "box": [315, 672, 65, 22]}]),
+            ((348, 635), "event"),
+        )
+        self.assertEqual(
+            find_workshop_event_or_heal_button([{"text": "救治", "box": [325, 670, 44, 22]}]),
+            ((347, 633), "heal"),
+        )
+        self.assertEqual(find_workshop_event_or_heal_button([{"text": "订单记录", "box": [220, 674, 65, 18]}]), (None, "none"))
+
+        self.assertEqual(
+            find_dorm_heal_all_point([{"text": "全部治疗", "box": [1110, 644, 80, 24]}]),
+            (1150, 656),
+        )
+        self.assertEqual(find_dorm_heal_all_point([{"text": "治疗"}]), DORM_HEAL_ALL_FALLBACK)
+        self.assertIsNone(find_dorm_heal_all_point([{"text": "宿舍导航"}]))
+
+        self.assertTrue(is_dorm_interior_entries([{"text": "1号整顿宿舍"}, {"text": "已解锁床位36/36"}], []))
+        self.assertTrue(is_dorm_interior_entries([], [{"text": "宿舍导航"}]))
+        self.assertFalse(is_dorm_interior_entries([{"text": "整顿中心 LV11"}], [{"text": "仓库"}, {"text": "订单站"}]))
+
+        self.assertTrue(is_infirmary_report_modal_entries([{"text": "医务室情况报告"}, {"text": "诊断病情"}]))
+        self.assertTrue(is_infirmary_report_modal_entries([{"text": "报告完毕"}]))
+        self.assertFalse(is_infirmary_report_modal_entries([{"text": "等待治疗队列"}]))
+
+        self.assertTrue(is_infirmary_interior_entries([{"text": "医务室LV2"}, {"text": "保健室"}, {"text": "等待治疗队列"}]))
+        self.assertFalse(is_infirmary_interior_entries([{"text": "整顿中心 LV11"}, {"text": "医务室LV2"}]))
+
+        self.assertEqual(
+            find_infirmary_enter_bubble_point([{"text": "进入", "box": [768, 305, 48, 28]}, {"text": "建设", "box": [768, 370, 48, 28]}]),
+            (792, 319),
+        )
+        self.assertEqual(find_infirmary_enter_bubble_point([{"text": "建设", "box": [768, 370, 48, 28]}]), ROOM_BUBBLE_TOP_FALLBACK)
+        self.assertIsNone(find_infirmary_enter_bubble_point([{"text": "加速", "box": [768, 340, 48, 28]}]))
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+            snap = AccountSnapshot(
+                uid="care_flow_test",
+                wallet=WalletSnapshot(coins=60_000_000, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=11,
+                    work_tickets=5_000,
+                    prisoners_current=18,
+                    dorm_count=1,
+                    production_workshop_count=1,
+                    buildings={"research_center": 4, "power_center": 6, "infirmary": 2},
+                ),
+            )
+            opts = PrisonPlanOptions(reserve_coins=30_000_000)
+            report = plan_prison(snap, opts)
+            plan = build_prison_execution_plan(snap, report, opts)
+            state = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=0)
+
+            flow = {
+                "event_done": False,
+                "claimed": False,
+                "dorm_healed": False,
+                "inf_bubble_entered": False,
+                "inf_report_closed": False,
+            }
+            taps: list[tuple[str, tuple[int, int]]] = []
+
+            class _FakeCtx:
+                pass
+
+            def fake_tap(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                taps.append((name, coord))
+                if "TapWsEvent" in name:
+                    flow["event_done"] = True
+                elif "TapWsClaimAll" in name:
+                    flow["claimed"] = True
+                elif "TapDormHeal" in name:
+                    flow["dorm_healed"] = True
+                elif "TapInfirmaryBubble" in name:
+                    flow["inf_bubble_entered"] = True
+                elif "InfReportDismiss" in name:
+                    flow["inf_report_closed"] = True
+                return True
+
+            def fake_ocr(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    if name.startswith("Care_Ws_"):
+                        return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                    if name.startswith("Care_Dorm_"):
+                        return [{"text": "1号整顿宿舍", "box": [220, 220, 110, 24]}]
+                    if name.startswith("Care_Infirmary"):
+                        return [{"text": "医务室LV2", "box": [220, 480, 95, 22]}]
+                if "WsEvent_" in name:
+                    return [] if flow["event_done"] else [{"text": "事件处理", "box": [315, 672, 65, 22]}]
+                if "WsClaimPop0" in name:
+                    return [{"text": "制作完成"}, {"text": "触碰空白区域退出"}]
+                if "WsInterior" in name:
+                    if not flow["claimed"]:
+                        return [
+                            {"text": "车间编辑", "box": [960, 673, 74, 21]},
+                            {"text": "生产", "box": [1067, 671, 45, 24]},
+                            {"text": "全部领取", "box": [1168, 673, 75, 19]},
+                        ]
+                    return [{"text": "车间编辑", "box": [1100, 665, 80, 34]}, {"text": "生产", "box": [1202, 665, 50, 34]}]
+                if "WsLeaderTop" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "ProdSel_" in name:
+                    return [{"text": "一键取消", "box": [1137, 482, 94, 24]}]
+                if "ProdCards_" in name:
+                    return [{"text": "牛仔布织造法", "box": [193, 665, 99, 19]}]
+                if "ReadyPanel_" in name or "DurChk_8_" in name:
+                    return [{"text": "确定", "box": [1150, 660, 64, 28]}, {"text": "100/80", "box": [900, 580, 60, 22]}]
+                if "DormTop" in name:
+                    return [{"text": "1号整顿宿舍"}, {"text": "已解锁床位36/36"}]
+                if "DormHeal" in name:
+                    return [] if flow["dorm_healed"] else [{"text": "全部治疗", "box": [1108, 644, 80, 24]}]
+                if "InfBubble" in name and not flow["inf_bubble_entered"]:
+                    return [{"text": "进入", "box": [768, 305, 48, 28]}, {"text": "建设", "box": [768, 370, 48, 28]}]
+                if "InfReport" in name and flow["inf_bubble_entered"] and not flow["inf_report_closed"]:
+                    return [{"text": "医务室情况报告"}, {"text": "报告完毕"}]
+                if "InfTop" in name and flow["inf_bubble_entered"] and flow["inf_report_closed"]:
+                    return [{"text": "医务室LV2"}, {"text": "保健室"}, {"text": "查看报告"}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_tap),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), state, snap, plan, "Care_")
+
+            self.assertIn(("Care_TapWsEvent_1号生产车间_0", (348, 635)), taps)
+            self.assertIn(("Care_TapWsClaimAll_1号生产车间", (1206, 634)), taps)
+            self.assertIn(("Care_TapDormHeal_1号整顿宿舍", (1148, 656)), taps)
+            self.assertIn(("Care_TapInfirmaryBubble", (792, 319)), taps)
+            self.assertIn(("Care_InfReportDismiss", INFIRMARY_REPORT_DISMISS_POINT), taps)
+            # 事件处理必须早于全部领取，医务室入内关报告后不再乱点多余按钮
+            idx_evt = next(i for i, (n, _) in enumerate(taps) if n == "Care_TapWsEvent_1号生产车间_0")
+            idx_claim = next(i for i, (n, _) in enumerate(taps) if n == "Care_TapWsClaimAll_1号生产车间")
+            self.assertLess(idx_evt, idx_claim)
+            action_types = [e.action_type for e in state.executed]
+            self.assertEqual(
+                action_types,
+                ["ws_handle_event", "ws_claim_finished", "produce_good", "dorm_heal_all", "infirmary_settle"],
+            )
+            self.assertTrue(all(e.coins_delta == 0 and e.tickets_delta == 0 for e in state.executed))
+            self.assertEqual(state.huashi_baseline, 4_895)
+
+    def test_prisoner_picker_filter_and_quick_select_flow(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PRISONER_PICKER_FILTER_BTN_POINT,
+            PRISONER_PICKER_FILTER_CONFIRM_POINT,
+            PRISONER_PICKER_FILTER_SPEC_ALL_POINT,
+            PRISONER_PICKER_FILTER_SPEC_CUT_POINT,
+            PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT,
+            PRISONER_PICKER_SCROLL_DOWN_SWIPE,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            RAW_PROD_PICKER_CONFIRM_POINT,
+            RAW_PROD_PICKER_QUICK_BTN_POINT,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            find_prisoner_filter_confirm_point,
+            find_prisoner_filter_specialty_point,
+            is_prisoner_filter_modal_entries,
+            parse_picker_quick_select_mode,
+            plan_prison,
+        )
+
+        # 1. 纯函数校验：一键按钮模式、筛选弹窗识别、三行同名「全部」严禁串行、确认坐标
+        self.assertEqual(parse_picker_quick_select_mode([{"text": "一键选中", "box": [870, 654, 124, 36]}]), "select")
+        self.assertEqual(parse_picker_quick_select_mode([{"text": "一键取消", "box": [870, 654, 124, 36]}]), "cancel")
+        self.assertEqual(parse_picker_quick_select_mode([{"text": ""}]), "unknown")
+
+        modal_entries = [
+            {"text": "性格", "box": [190, 172, 52, 26]},
+            {"text": "全部", "box": [360, 172, 62, 26]},
+            {"text": "特长", "box": [190, 383, 52, 26]},
+            {"text": "全部", "box": [360, 383, 62, 26]},
+            {"text": "剪裁", "box": [521, 383, 62, 26]},
+            {"text": "织造", "box": [684, 383, 62, 26]},
+            {"text": "稀有度", "box": [175, 456, 70, 26]},
+            {"text": "全部", "box": [360, 456, 62, 26]},
+            {"text": "确认", "box": [949, 561, 62, 28]},
+        ]
+        self.assertTrue(is_prisoner_filter_modal_entries(modal_entries))
+        self.assertFalse(is_prisoner_filter_modal_entries([{"text": "车间囚犯数量0/7"}, {"text": "一键选中"}]))
+        self.assertEqual(find_prisoner_filter_specialty_point(modal_entries, "全部"), (391, 396))
+        self.assertEqual(find_prisoner_filter_specialty_point(modal_entries, "剪裁"), (552, 396))
+        self.assertEqual(find_prisoner_filter_specialty_point(modal_entries, "织造"), (715, 396))
+        self.assertEqual(find_prisoner_filter_confirm_point(modal_entries), (980, 575))
+        self.assertEqual(find_prisoner_filter_specialty_point([], "织造"), PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT)
+        self.assertEqual(find_prisoner_filter_confirm_point([]), PRISONER_PICKER_FILTER_CONFIRM_POINT)
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+            class _FakeCtx:
+                pass
+
+            # 2. 原料车间两段式补齐：阶段1 筛选「织造」一键选中 0/7->4/7，阶段2 清空为「全部」一键补齐 4/7->7/7
+            raw_snap = AccountSnapshot(
+                uid="raw_two_stage",
+                wallet=WalletSnapshot(coins=60_000_000, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=11,
+                    work_tickets=5_000,
+                    prisoners_current=18,
+                    buildings={"raw_sewing": 2},
+                ),
+            )
+            raw_state = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, enabled_modules=frozenset({"raw_start"}))
+            raw_flow = {"picked": 0, "confirmed": False, "started": False}
+            raw_taps: list[tuple[str, tuple[int, int]]] = []
+
+            def fake_raw_tap(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                raw_taps.append((name, coord))
+                if "QuickSpecTap" in name:
+                    raw_flow["picked"] = 4
+                elif "QuickAllTap" in name:
+                    raw_flow["picked"] = 7
+                elif "RawPickOk" in name:
+                    raw_flow["confirmed"] = True
+                elif "RawStart" in name:
+                    raw_flow["started"] = True
+                return True
+
+            def fake_raw_ocr(_ctx, _img, name, _roi):
+                if "PreBubble_" in name:
+                    return [{"text": "生产", "box": [786, 301, 52, 32]}]
+                if "PreBal_" in name:
+                    return [{"text": "490000"}]
+                if "RawWorkersReturn_" in name or "RawWorkers" in name:
+                    return [{"text": f"工作名单 {raw_flow['picked']}/7"}]
+                if "RawActReturn_" in name or "RawAfterAct_" in name:
+                    return [{"text": "终止" if raw_flow["started"] else "开始生产"}]
+                if "RawAct" in name:
+                    return [{"text": "开始生产"}]
+                if "RawWhReturn_" in name:
+                    return [{"text": "原料仓库"}]
+                if "RawPickCntInit_" in name or "QuickSpecCnt" in name or "QuickAllCnt" in name:
+                    return [{"text": f"车间囚犯数量 {raw_flow['picked']}/7", "box": [34, 659, 178, 21]}]
+                if "RawPickGrid_" in name:
+                    return [{"text": "刑期 10天", "box": [80, 120, 80, 24]}]
+                if "FltSpec_Modal" in name or "FltAll_Modal" in name:
+                    return [
+                        {"text": "特长", "box": [190, 368, 52, 28]},
+                        {"text": "全部", "box": [330, 368, 62, 28]},
+                        {"text": "剪裁", "box": [491, 368, 62, 28]},
+                        {"text": "织造", "box": [654, 368, 62, 28]},
+                        {"text": "确认", "box": [922, 547, 62, 28]},
+                    ]
+                if "QuickSpecBtn" in name or "QuickAllBtn" in name:
+                    return [{"text": "一键选中", "box": [870, 654, 124, 36]}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_pan_and_find_room", return_value=((410, 260), "ok")),
+                mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_raw_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_raw_tap),
+            ):
+                ppa._exec_predeposit_raw_workshops(_FakeCtx(), raw_state, raw_snap, 500_000, "Raw2S_")
+
+            raw_names = [n for n, _ in raw_taps]
+            self.assertLess(
+                raw_names.index("Raw2S_RawPick_raw_sewing_FltSpec_SpecAll"),
+                raw_names.index("Raw2S_RawPick_raw_sewing_FltSpec_SpecTarget"),
+            )
+            self.assertIn(("Raw2S_RawPick_raw_sewing_FltSpec_SpecTarget", PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT), raw_taps)
+            self.assertIn(("Raw2S_RawPick_raw_sewing_QuickSpecTap", RAW_PROD_PICKER_QUICK_BTN_POINT), raw_taps)
+            self.assertIn(("Raw2S_RawPick_raw_sewing_FltAll_SpecAll", PRISONER_PICKER_FILTER_SPEC_ALL_POINT), raw_taps)
+            self.assertFalse(any("FltAll_SpecTarget" in n for n in raw_names))
+            self.assertIn(("Raw2S_RawPick_raw_sewing_QuickAllTap", RAW_PROD_PICKER_QUICK_BTN_POINT), raw_taps)
+            self.assertTrue(any(e.action_type == "raw_start_production" and "7 名" in e.detail for e in raw_state.executed))
+
+            # 3. 生产车间一段式满编：阶段1 筛选「剪裁」直接 1/6 -> 6/6，不重开「全部」二次筛选
+            ws_snap = AccountSnapshot(
+                uid="ws_one_stage",
+                wallet=WalletSnapshot(coins=60_000_000, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=11,
+                    work_tickets=5_000,
+                    prisoners_current=18,
+                    production_workshop_count=1,
+                    buildings={"research_center": 4, "power_center": 6},
+                ),
+            )
+            opts = PrisonPlanOptions(reserve_coins=30_000_000)
+            ws_plan = build_prison_execution_plan(ws_snap, plan_prison(ws_snap, opts), opts)
+            ws_state = ppa._ExecState(60_000_000, 5_000, 4_895, 30_000_000, prisoners_checked_in=1)
+            ws_flow = {"picked": 1, "in_qt": True}
+            ws_taps: list[tuple[str, tuple[int, int]]] = []
+
+            def fake_ws_tap(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                ws_taps.append((name, coord))
+                if "QuickSpecTap" in name:
+                    ws_flow["picked"] = 6
+                elif "QtConfirm" in name:
+                    ws_flow["in_qt"] = False
+                return True
+
+            def fake_ws_ocr(_ctx, _img, name, _roi):
+                if "GridCur" in name:
+                    return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+                if "WsInteriorEditExitChk" in name:
+                    return []
+                if "WsInterior" in name:
+                    return [{"text": "车间编辑", "box": [1100, 665, 80, 34]}, {"text": "生产", "box": [1202, 665, 50, 34]}]
+                if "WsLeaderTop" in name or "WsEditLeaderChk" in name:
+                    return [{"text": "安全主管"}, {"text": "生产违规事件下降5%"}]
+                if "WsEditChk" in name:
+                    return [] if (ws_flow["in_qt"] and any("TapQuickTeam" in n for n, _ in ws_taps)) else [
+                        {"text": "快速编队", "box": [80, 480, 80, 28]}
+                    ]
+                if "QtCnt" in name or "QuickSpecCnt" in name:
+                    return [{"text": f"车间囚犯数量{ws_flow['picked']}/6", "box": [34, 659, 178, 21]}]
+                if "FltSpec_Modal" in name:
+                    return [
+                        {"text": "特长", "box": [190, 368, 52, 28]},
+                        {"text": "全部", "box": [330, 368, 62, 28]},
+                        {"text": "剪裁", "box": [491, 368, 62, 28]},
+                        {"text": "织造", "box": [654, 368, 62, 28]},
+                        {"text": "确认", "box": [922, 547, 62, 28]},
+                    ]
+                if "QuickSpecBtn" in name:
+                    return [{"text": "一键选中", "box": [870, 654, 124, 36]}]
+                if "ProdSel_" in name:
+                    return [{"text": "一键取消", "box": [1137, 482, 94, 24]}]
+                if "ProdCards_" in name:
+                    return [{"text": "牛仔布织造法", "box": [193, 665, 99, 19]}]
+                if "ReadyPanel_" in name or "DurChk_8_" in name:
+                    return [{"text": "确定", "box": [1150, 660, 64, 28]}, {"text": "100/80", "box": [900, 580, 60, 22]}]
+                if "BackTop" in name:
+                    return [{"text": "整顿中心 LV11"}]
+                if "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "订单站"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ws_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_ws_tap),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), ws_state, ws_snap, ws_plan, "Ws1S_")
+
+            self.assertIn(("Ws1S_Qt_1号生产车间_FltSpec_Open", PRISONER_PICKER_FILTER_BTN_POINT), ws_taps)
+            self.assertIn(("Ws1S_Qt_1号生产车间_FltSpec_SpecTarget", PRISONER_PICKER_FILTER_SPEC_CUT_POINT), ws_taps)
+            self.assertIn(("Ws1S_Qt_1号生产车间_QuickSpecTap", RAW_PROD_PICKER_QUICK_BTN_POINT), ws_taps)
+            self.assertFalse(any("FltAll_" in n for n, _ in ws_taps))
+            self.assertIn(("Ws1S_QtConfirm_1号生产车间", RAW_PROD_PICKER_CONFIRM_POINT), ws_taps)
+            self.assertEqual([e.action_type for e in ws_state.executed], ["ws_assign_workers", "produce_good"])
+
+            # 4. 硬护栏：按钮文字显示「一键取消」时严禁点击 (932, 672) 清空已有员工
+            cancel_taps: list[tuple[str, tuple[int, int]]] = []
+
+            def fake_cancel_ocr(_ctx, _img, name, _roi):
+                if "Quick" in name and "Btn" in name:
+                    return [{"text": "一键取消", "box": [870, 654, 124, 36]}]
+                if "Modal" in name:
+                    return [{"text": "特长"}, {"text": "确认"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_cancel_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: cancel_taps.append((n, (int(p[0]), int(p[1])))) or True),
+            ):
+                _img, end_cnt, added, aborted = ppa._pick_prisoners_with_filter_and_quick_select(
+                    _FakeCtx(),
+                    frame,
+                    initial_assigned=3,
+                    capacity=7,
+                    preferred_specialty="织造",
+                    node_prefix="NoCancel_",
+                )
+
+            self.assertFalse(aborted)
+            self.assertEqual(added, 0)
+            self.assertEqual(end_cnt, 3)
+            self.assertFalse(any(coord == RAW_PROD_PICKER_QUICK_BTN_POINT for _, coord in cancel_taps))
+
+            # 5. 前期人数少（总计 2 人 < 4 个原料车间）仍优先为第一间原料车间一键分配并开工
+            low_snap = AccountSnapshot(
+                uid="raw_low_prisoners",
+                wallet=WalletSnapshot(coins=60_000_000, huashi=4_895),
+                prison=PrisonSnapshot(
+                    prison_level=6,
+                    work_tickets=2_000,
+                    prisoners_current=2,
+                    buildings={"raw_sewing": 1, "raw_synthetic": 1, "raw_plant": 1, "raw_animal": 1},
+                ),
+            )
+            low_state = ppa._ExecState(60_000_000, 2_000, 4_895, 30_000_000, enabled_modules=frozenset({"raw_start"}))
+            low_flow = {"picked": 0, "started": False}
+            low_taps: list[tuple[str, tuple[int, int]]] = []
+
+            def fake_low_tap(_ctx, name, pt):
+                coord = (int(pt[0]), int(pt[1]))
+                low_taps.append((name, coord))
+                if "QuickSpecTap" in name and "raw_sewing" in name:
+                    low_flow["picked"] = 2
+                elif "RawStart_raw_sewing" in name:
+                    low_flow["started"] = True
+                return True
+
+            def fake_low_ocr(_ctx, _img, name, _roi):
+                if "raw_sewing" not in name and "PreBubble_" in name:
+                    return [{"text": "详情"}]
+                if "PreBubble_raw_sewing" in name:
+                    return [{"text": "生产", "box": [786, 301, 52, 32]}]
+                if "PreBal_" in name:
+                    return [{"text": "490000"}]
+                if "RawWorkersReturn_" in name or "RawWorkers" in name:
+                    return [{"text": f"工作名单 {low_flow['picked']}/7"}]
+                if "RawActReturn_" in name or "RawAfterAct_" in name:
+                    return [{"text": "终止" if low_flow["started"] else "开始生产"}]
+                if "RawAct" in name:
+                    return [{"text": "开始生产"}]
+                if "RawWhReturn_" in name:
+                    return [{"text": "原料仓库"}]
+                if "RawPickCntInit_" in name or "QuickSpecCnt" in name or "QuickAllCnt" in name:
+                    return [{"text": f"车间囚犯数量 {low_flow['picked']}/7"}]
+                if "RawPickGrid_" in name:
+                    return [{"text": "刑期 10天"}]
+                if "Modal" in name:
+                    return [{"text": "特长"}, {"text": "确认"}]
+                if "QuickSpecBtn" in name:
+                    return [{"text": "一键选中"}]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_pan_and_find_room", return_value=((410, 260), "ok")),
+                mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_low_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_low_tap),
+            ):
+                ppa._exec_predeposit_raw_workshops(_FakeCtx(), low_state, low_snap, 500_000, "LowP_")
+
+            self.assertIn(("LowP_RawSelPrisoner_raw_sewing", ppa.RAW_PROD_SELECT_PRISONER_POINT), low_taps)
+            self.assertTrue(
+                any(e.action_type == "raw_start_production" and e.target == "缝纫工具原料车间" and "2 名" in e.detail for e in low_state.executed)
+            )
+
+    def test_warehouse_overflow_confirm_modal_cancels_safely_without_stall(self) -> None:
+        from maa_resonance.logic.planning import (
+            PRISON_WAREHOUSE_OVERFLOW_CONFIRM_POINT,
+            PrisonSnapshot,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            find_warehouse_overflow_cancel_point,
+            is_warehouse_full_hint_entries,
+            is_warehouse_overflow_confirm_modal_entries,
+        )
+
+        # 1. 纯函数回放 2026-11-27 23:39 实机 OCR：弹出「仓库容量即将达到上限，领取后将丢失部分物品」+「取消」
+        live_entries = [
+            {"box": [403, 347, 276, 25], "text": "仓库容量即将达到上限，领"},
+            {"box": [319, 486, 52, 31], "text": "取消"},
+        ]
+        self.assertTrue(is_warehouse_full_hint_entries(live_entries))
+        self.assertTrue(is_warehouse_overflow_confirm_modal_entries(live_entries))
+        cancel_pt = find_warehouse_overflow_cancel_point(live_entries)
+        self.assertTrue(335 <= cancel_pt[0] <= 355 and 495 <= cancel_pt[1] <= 510)
+
+        normal_wh = [{"text": "成品仓库"}, {"text": "222/240"}]
+        self.assertFalse(is_warehouse_full_hint_entries(normal_wh))
+        self.assertFalse(is_warehouse_overflow_confirm_modal_entries(normal_wh))
+
+        try:
+            import agent.prison_plan_action as ppa
+        except ModuleNotFoundError:
+            self.skipTest("maafw is not installed")
+        from unittest import mock
+
+        class _FakeCtx:
+            def get_node_data(self, _name):
+                return {}
+
+            def override_pipeline(self, _patch):
+                return True
+
+        frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        snap = AccountSnapshot(
+            uid="wh_ovf_test",
+            wallet=WalletSnapshot(coins=60_000_000, huashi=5_750),
+            prison=PrisonSnapshot(
+                prison_level=16,
+                work_tickets=3_150,
+                prisoners_current=24,
+                production_workshop_count=1,
+                buildings={"research_center": 16, "power_center": 15, "production_workshop": 1},
+            ),
+        )
+        opts = PrisonPlanOptions(reserve_coins=30_000_000)
+        plan = build_prison_execution_plan(snap, plan_prison(snap, opts), opts)
+
+        # 2. 生产车间「全部领取」弹出上限确认框 -> 点左侧「取消」，绝不点右侧「确认」，跳过本车间并正常回总览
+        ws_state = ppa._ExecState(60_000_000, 3_150, 5_750, 30_000_000)
+        ws_flow = {"modal_open": False}
+        ws_taps: list[tuple[str, tuple[int, int]]] = []
+
+        def fake_ws_tap(_ctx, name, pt):
+            coord = (int(pt[0]), int(pt[1]))
+            ws_taps.append((name, coord))
+            if "TapWsClaimAll" in name:
+                ws_flow["modal_open"] = True
+            elif "WhOverflowCancel" in name:
+                ws_flow["modal_open"] = False
+            return True
+
+        def fake_ws_ocr(_ctx, _img, name, _roi):
+            if "GridCur" in name:
+                return [{"text": "1号生产车间", "box": [849, 223, 101, 23]}]
+            if "WsInterior" in name:
+                return [
+                    {"text": "车间编辑", "box": [960, 673, 80, 34]},
+                    {"text": "生产", "box": [1067, 671, 50, 34]},
+                    {"text": "全部领取", "box": [1168, 673, 75, 19]},
+                ]
+            if "WhOverflow" in name and ws_flow["modal_open"]:
+                return [
+                    {"box": [403, 347, 480, 25], "text": "仓库容量即将达到上限，领取后将丢失部分物品"},
+                    {"box": [319, 486, 52, 31], "text": "取消"},
+                    {"box": [932, 486, 52, 31], "text": "确认"},
+                ]
+            if "OvChk" in name or "BackTop" in name:
+                return [{"text": "整顿中心 LV16"}]
+            if "BackDock" in name or "OvDock" in name:
+                return [{"text": "仓库"}, {"text": "订单站"}]
+            return []
+
+        with (
+            mock.patch.object(ppa, "is_stopping", return_value=False),
+            mock.patch.object(ppa, "safe_screencap", return_value=frame),
+            mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+            mock.patch.object(ppa, "ocr_roi", side_effect=fake_ws_ocr),
+            mock.patch.object(ppa, "tap_point", side_effect=fake_ws_tap),
+            mock.patch.object(ppa, "_ensure_on_prison_overview", return_value=True) as mock_ov,
+        ):
+            ppa._exec_start_workshop_production(_FakeCtx(), ws_state, snap, plan, "OvfWs_")
+
+        self.assertIn(("OvfWs_WsClaimOvf_1号生产车间WhOverflowCancel", (345, 502)), ws_taps)
+        self.assertFalse(any(pt[0] >= 640 and pt[1] in range(470, 530) for _, pt in ws_taps))
+        self.assertNotIn(PRISON_WAREHOUSE_OVERFLOW_CONFIRM_POINT, [pt for _, pt in ws_taps])
+        self.assertFalse(any("TapWsEdit" in n or "TapProd" in n for n, _ in ws_taps))
+        self.assertTrue(
+            any(
+                e.action_type == "ws_claim_finished" and e.target == "1号生产车间" and "即将达到上限" in e.detail
+                for e in ws_state.skipped
+            )
+        )
+        self.assertGreaterEqual(mock_ov.call_count, 1)
+
+        # 3. 原料车间生产页「可领取」弹上限框 & _dismiss_prison_tooltip_if_present 通用兜底均能点取消脱困
+        raw_state = ppa._ExecState(60_000_000, 3_150, 5_750, 30_000_000)
+        raw_taps: list[tuple[str, tuple[int, int]]] = []
+        raw_flow = {"modal_open": False}
+
+        def fake_raw_tap(_ctx, name, pt):
+            coord = (int(pt[0]), int(pt[1]))
+            raw_taps.append((name, coord))
+            if "RawPanelClaimIcon" in name:
+                raw_flow["modal_open"] = True
+            elif "WhOverflowCancel" in name:
+                raw_flow["modal_open"] = False
+            return True
+
+        def fake_raw_ocr(_ctx, _img, name, _roi):
+            if "RawPanelClaimChk" in name:
+                return [{"text": "可领取", "box": [220, 290, 70, 24]}]
+            if "RawPanelWhBefore" in name:
+                return [{"text": "原料仓库 240/240"}]
+            if "WhOverflow" in name and raw_flow["modal_open"]:
+                return [
+                    {"box": [403, 347, 480, 25], "text": "仓库容量即将达到上限，领取后将丢失部分物品"},
+                    {"box": [319, 486, 52, 31], "text": "取消"},
+                    {"box": [932, 486, 52, 31], "text": "确认"},
+                ]
+            return []
+
+        with (
+            mock.patch.object(ppa, "is_stopping", return_value=False),
+            mock.patch.object(ppa, "safe_screencap", return_value=frame),
+            mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+            mock.patch.object(ppa, "ocr_roi", side_effect=fake_raw_ocr),
+            mock.patch.object(ppa, "tap_point", side_effect=fake_raw_tap),
+        ):
+            claimed, _ = ppa._try_claim_raw_prod_panel_output(
+                _FakeCtx(), raw_state, snap, "raw_plant", "植物纤维原料车间", frame, "OvfRaw_"
+            )
+
+        self.assertFalse(claimed)
+        self.assertIn(("OvfRaw_RawPanelClaimOvf_raw_plant_IconWhOverflowCancel", (345, 502)), raw_taps)
+        self.assertTrue(
+            any(
+                e.action_type == "raw_claim" and e.target == "植物纤维原料车间" and "即将达到上限" in e.detail
+                for e in raw_state.skipped
+            )
+        )
+
+        # _dismiss_prison_tooltip_if_present 兜底清理上限弹窗
+        tip_taps: list[tuple[str, tuple[int, int]]] = []
+
+        def fake_tip_ocr(_ctx, _img, name, _roi):
+            if "WhOverflow" in name:
+                return [
+                    {"box": [403, 347, 276, 25], "text": "仓库容量即将达到上限，领"},
+                    {"box": [319, 486, 52, 31], "text": "取消"},
+                ]
+            return []
+
+        with (
+            mock.patch.object(ppa, "safe_screencap", return_value=frame),
+            mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+            mock.patch.object(ppa, "ocr_roi", side_effect=fake_tip_ocr),
+            mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: tip_taps.append((n, (int(p[0]), int(p[1])))) or True),
+        ):
+            dismissed, _ = ppa._dismiss_prison_tooltip_if_present(_FakeCtx(), frame, "OvfTip_")
+
+        self.assertTrue(dismissed)
+        self.assertEqual(tip_taps, [("OvfTip_WhOverflowCancel", (345, 502))])
 
 
 if __name__ == "__main__":

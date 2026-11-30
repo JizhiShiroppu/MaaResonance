@@ -99,7 +99,7 @@ FRIEND_ISLAND_RACCOON_POINT: tuple[int, int] = (302, 654)
 
 # 0 体力编队核验
 ISLAND_FORMATION_BTN_ROI: tuple[int, int, int, int] = (1080, 240, 190, 260)
-ISLAND_FORMATION_COST_ROI: tuple[int, int, int, int] = (1120, 380, 130, 90)
+ISLAND_FORMATION_COST_ROI: tuple[int, int, int, int] = (1140, 418, 120, 42)
 ISLAND_FORMATION_START_POINT: tuple[int, int] = (1188, 360)
 
 # 红叹号野怪排除区域（顶栏、左边好友标签、右上管理中心/事项一览、沙滩排球气泡、左下HUD、底栏5按钮）
@@ -294,19 +294,64 @@ def is_island_expand_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool
     return "海岛扩建" in joined or ("解锁" in joined and "需求" in joined)
 
 
+def is_island_formation_entries(btn_entries: Sequence[Mapping[str, Any]]) -> bool:
+    """校验当前是否处于「开始作战」编队界面。"""
+    compact = "".join(
+        _clean_text(e.get("text"))
+        for e in btn_entries
+        if isinstance(e, Mapping) and _entry_score(e) >= 0.45
+    )
+    return ("开始" in compact and "作战" in compact) or "START" in compact.upper()
+
+
 def is_free_island_formation_entries(
     btn_entries: Sequence[Mapping[str, Any]],
     cost_entries: Sequence[Mapping[str, Any]],
 ) -> bool:
     """校验处于编队界面的「开始作战」且为 0 体力消耗（含 `-0` 或无消耗数字）。"""
-    btn_txt = _joined(btn_entries)
-    if "开始作战" not in btn_txt and "START" not in btn_txt.upper():
+    if not is_island_formation_entries(btn_entries):
         return False
-    cost_txt = _joined(cost_entries)
-    if not cost_txt:
+
+    valid_items: list[tuple[str, float, tuple[int, int] | None]] = []
+    for e in cost_entries:
+        if not isinstance(e, Mapping):
+            continue
+        score = _entry_score(e)
+        if score < 0.55:
+            continue
+        txt = _clean_text(e.get("text"))
+        if not txt or not re.search(r"\d", txt):
+            continue
+        valid_items.append((txt, score, _entry_center(e)))
+
+    if not valid_items:
         return True
-    nums = [int(m) for m in re.findall(r"\d+", cost_txt)]
-    return all(n == 0 for n in nums)
+
+    has_confident_right_num = any(
+        score >= 0.75 and center is not None and center[0] >= 1202
+        for _, score, center in valid_items
+    )
+    has_explicit_neg_cost = any(
+        score >= 0.75 and re.search(r"[-－—]\s*\d+", txt)
+        for txt, score, _ in valid_items
+    )
+
+    for txt, score, center in valid_items:
+        if has_confident_right_num or has_explicit_neg_cost:
+            has_minus = any(ch in txt for ch in ("-", "－", "—"))
+            digit_len = sum(1 for ch in txt if ch.isdigit())
+            if (
+                not has_minus
+                and score < 0.75
+                and center is not None
+                and center[0] < 1198
+                and digit_len <= 1
+            ):
+                continue
+        nums = [int(m) for m in re.findall(r"\d+", txt)]
+        if any(n != 0 for n in nums):
+            return False
+    return True
 
 
 # ==============================================================================
@@ -1341,7 +1386,7 @@ def detect_island_monster_tap_points(
     *,
     excluded_zones: Sequence[tuple[int, int, int, int]] = ISLAND_MONSTER_EXCLUDED_ZONES,
 ) -> list[tuple[int, int]]:
-    """检测海岛沙滩上的珊瑚红 `[!!]` 徽章，返回下方怪物的安全点击点（720p 逻辑坐标）。"""
+    """检测海岛沙滩上的珊瑚红或蓝紫色 `[!!]` 徽章，返回下方怪物的安全点击点（720p 逻辑坐标）。"""
     if not isinstance(image, np.ndarray) or image.ndim < 3 or image.shape[0] <= 0 or image.shape[1] <= 0:
         return []
     h_img, w_img = image.shape[:2]
@@ -1367,77 +1412,97 @@ def detect_island_monster_tap_points(
         & ((r - g) >= 75)
         & ((r - b) >= 75)
     )
+    # 薰衣草蓝紫 [!!] 徽章色彩掩码，排除天空/海水/蓝屋顶(G-R偏高)与白墙灰影
+    purple_mask = (
+        (b >= 195)
+        & (r >= 130)
+        & (r <= 210)
+        & (g >= 135)
+        & (g <= 215)
+        & ((b - r) >= 40)
+        & ((b - g) >= 32)
+        & ((g - r) >= -15)
+        & ((g - r) <= 24)
+    )
     white_mask = (r >= 230) & (g >= 230) & (b >= 230)
 
-    ys, xs = np.where(red_mask)
-    if ys.size == 0:
-        return []
+    def _extract_badge_candidates(mask: np.ndarray) -> list[tuple[int, int, int, int]]:
+        ys, xs = np.where(mask)
+        if ys.size == 0:
+            return []
 
-    sh, sw = red_mask.shape
-    visited = np.zeros((sh, sw), dtype=bool)
-    candidates: list[tuple[int, int, int, int]] = []
+        sh, sw = mask.shape
+        visited = np.zeros((sh, sw), dtype=bool)
+        found: list[tuple[int, int, int, int]] = []
 
-    for sy0, sx0 in zip(ys.tolist(), xs.tolist()):
-        if visited[sy0, sx0]:
-            continue
-        stack = [(sy0, sx0)]
-        visited[sy0, sx0] = True
-        pixels = 0
-        min_x = max_x = sx0
-        min_y = max_y = sy0
-        while stack:
-            cy_s, cx_s = stack.pop()
-            pixels += 1
-            if cx_s < min_x:
-                min_x = cx_s
-            if cx_s > max_x:
-                max_x = cx_s
-            if cy_s < min_y:
-                min_y = cy_s
-            if cy_s > max_y:
-                max_y = cy_s
-            for ny in range(max(0, cy_s - 1), min(sh, cy_s + 2)):
-                for nx in range(max(0, cx_s - 1), min(sw, cx_s + 2)):
-                    if not visited[ny, nx] and red_mask[ny, nx]:
-                        visited[ny, nx] = True
-                        stack.append((ny, nx))
+        for sy0, sx0 in zip(ys.tolist(), xs.tolist()):
+            if visited[sy0, sx0]:
+                continue
+            stack = [(sy0, sx0)]
+            visited[sy0, sx0] = True
+            pixels = 0
+            min_x = max_x = sx0
+            min_y = max_y = sy0
+            while stack:
+                cy_s, cx_s = stack.pop()
+                pixels += 1
+                if cx_s < min_x:
+                    min_x = cx_s
+                if cx_s > max_x:
+                    max_x = cx_s
+                if cy_s < min_y:
+                    min_y = cy_s
+                if cy_s > max_y:
+                    max_y = cy_s
+                for ny in range(max(0, cy_s - 1), min(sh, cy_s + 2)):
+                    for nx in range(max(0, cx_s - 1), min(sw, cx_s + 2)):
+                        if not visited[ny, nx] and mask[ny, nx]:
+                            visited[ny, nx] = True
+                            stack.append((ny, nx))
 
-        area_720 = pixels * cell_area_720
-        if area_720 < 250.0 or area_720 > 12000.0:
-            continue
-        bw = (max_x - min_x + 1) * step * sx
-        bh = (max_y - min_y + 1) * step * sy
-        if bw < 20.0 or bh < 20.0 or bw > 140.0 or bh > 140.0:
-            continue
-        aspect = bw / max(1.0, bh)
-        if aspect < 0.55 or aspect > 1.55:
-            continue
+            area_720 = pixels * cell_area_720
+            if area_720 < 250.0 or area_720 > 12000.0:
+                continue
+            bw = (max_x - min_x + 1) * step * sx
+            bh = (max_y - min_y + 1) * step * sy
+            if bw < 20.0 or bh < 20.0 or bw > 140.0 or bh > 140.0:
+                continue
+            aspect = bw / max(1.0, bh)
+            if aspect < 0.55 or aspect > 1.55:
+                continue
 
-        # 仅统计徽章内圈白色感叹号，避免外角天空云朵误充数
-        ix0 = min_x + max(1, (max_x - min_x) // 6)
-        ix1 = max_x - max(1, (max_x - min_x) // 6) + 1
-        iy0 = min_y + max(1, (max_y - min_y) // 6)
-        iy1 = max_y - max(1, (max_y - min_y) // 5) + 1
-        inner_white = int(white_mask[iy0:iy1, ix0:ix1].sum()) if (ix1 > ix0 and iy1 > iy0) else 0
-        if inner_white * cell_area_720 < 36.0:
-            continue
+            # 仅统计徽章内圈白色感叹号，避免外角天空云朵误充数
+            ix0 = min_x + max(1, (max_x - min_x) // 6)
+            ix1 = max_x - max(1, (max_x - min_x) // 6) + 1
+            iy0 = min_y + max(1, (max_y - min_y) // 6)
+            iy1 = max_y - max(1, (max_y - min_y) // 5) + 1
+            inner_white = int(white_mask[iy0:iy1, ix0:ix1].sum()) if (ix1 > ix0 and iy1 > iy0) else 0
+            if inner_white * cell_area_720 < 36.0:
+                continue
 
-        total_box_px = max(1, (max_x - min_x + 1) * (max_y - min_y + 1))
-        fill_ratio = float(pixels + inner_white) / float(total_box_px)
-        if fill_ratio < 0.52:
-            continue
+            total_box_px = max(1, (max_x - min_x + 1) * (max_y - min_y + 1))
+            fill_ratio = float(pixels + inner_white) / float(total_box_px)
+            if fill_ratio < 0.52:
+                continue
 
-        badge_cx = int(round(((min_x + max_x) / 2.0) * step * sx))
-        badge_cy = int(round(((min_y + max_y) / 2.0) * step * sy))
-        if _in_excluded_zone(badge_cx, badge_cy, excluded_zones):
-            continue
-        tap_x = min(1240, max(40, badge_cx))
-        tap_y = min(555, max(120, int(round(badge_cy + bh * 1.25))))
-        if _in_excluded_zone(tap_x, tap_y, excluded_zones):
-            tap_y = badge_cy
-        is_edge = 0 if 110 <= badge_cx <= 1160 else 1
-        candidates.append((is_edge, abs(badge_cx - 640), tap_x, tap_y))
+            badge_cx = int(round(((min_x + max_x) / 2.0) * step * sx))
+            badge_cy = int(round(((min_y + max_y) / 2.0) * step * sy))
+            if _in_excluded_zone(badge_cx, badge_cy, excluded_zones):
+                continue
+            tap_x = min(1240, max(40, badge_cx))
+            tap_y = min(555, max(120, int(round(badge_cy + bh * 1.25))))
+            if _in_excluded_zone(tap_x, tap_y, excluded_zones):
+                tap_y = badge_cy
+            if 200 <= badge_cx <= 1080:
+                is_edge = 0
+            elif 110 <= badge_cx <= 1160:
+                is_edge = 1
+            else:
+                is_edge = 2
+            found.append((is_edge, abs(badge_cx - 640), tap_x, tap_y))
+        return found
 
+    candidates = _extract_badge_candidates(red_mask) + _extract_badge_candidates(purple_mask)
     candidates.sort(key=lambda item: (item[0], item[1]))
     deduped: list[tuple[int, int]] = []
     for _, _, tx, ty in candidates:

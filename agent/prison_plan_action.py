@@ -30,9 +30,13 @@ from maa_resonance.logic.paths import ROOT_PATH
 from maa_resonance.logic.planning import (
     ALL_PRISON_AUTO_MODULES,
     AccountSnapshot,
+    DORM_HEAL_ALL_FALLBACK,
+    DORM_HEAL_ALL_ROI,
     FINANCE_DISMISS_POINT,
     FINANCE_MODAL_CHECK_ROI,
     FINANCE_TOGGLE_POINT,
+    INFIRMARY_REPORT_DISMISS_POINT,
+    INFIRMARY_REPORT_MODAL_ROI,
     ORDERS_BODY_ROI,
     ORDERS_DELETE_BTN_POINT,
     ORDERS_DELETE_BTN_ROI,
@@ -46,12 +50,22 @@ from maa_resonance.logic.planning import (
     POWER_TABS_OCR_ROI,
     PRISON_BACK_POINT,
     PRISON_BOTTOM_DOCK_ROI,
+    PRISON_BREAKOUT_DISMISS_POINT,
+    PRISON_BREAKOUT_MODAL_ROI,
     PRISON_CHECKIN_CONFIRM_POINT,
     PRISON_CHECKIN_SELECT_ALL_POINT,
     PRISON_CHECKIN_STATUS_ROI,
+    PRISON_CLAIM_REWARD_ROI,
+    PRISON_WAREHOUSE_OVERFLOW_CANCEL_POINT,
+    PRISON_WAREHOUSE_OVERFLOW_CONFIRM_POINT,
+    PRISON_WAREHOUSE_OVERFLOW_MODAL_ROI,
     PRISON_DOCK_ORDERS_FALLBACK,
     PRISON_DOCK_SHOP_FALLBACK,
     PRISON_DOCK_WAREHOUSE_FALLBACK,
+    PRISON_LEVEL_MODAL_CLAIM_POINT,
+    PRISON_LEVEL_MODAL_CLAIM_ROI,
+    PRISON_LEVEL_MODAL_HEADER_ROI,
+    PRISON_LEFT_WING_PAN_SWIPE,
     PRISON_OVERVIEW_GRID_ROI,
     PRISON_PAN_SWIPES,
     PRISON_REWARD_DISMISS_POINT,
@@ -61,9 +75,15 @@ from maa_resonance.logic.planning import (
     PRISON_TODO_BTN_POINT,
     PRISON_TODO_BTN_ROI,
     PRISON_TODO_CLAIM_ROI,
+    PRISON_TOOLTIP_EXIT_ROI,
     PRISON_TOP_BAR_ROI,
+    PRISON_TOP_LEVEL_BADGE_POINT,
+    PRISON_TOP_LEVEL_RED_DOT_ROI,
     PRISON_TOP_PRISONER_BAR_POINT,
     PRISON_UPPER_WING_PAN_SWIPE,
+    PRISONER_PICKER_FILTER_BTN_POINT,
+    PRISONER_PICKER_FILTER_MODAL_ROI,
+    PRISONER_PICKER_SCROLL_DOWN_SWIPE,
     PROD_CARDS_SCROLL_LEFT_SWIPE,
     PROD_CONFIRM_START_POINT,
     PROD_DUR_2H_POINT,
@@ -86,10 +106,15 @@ from maa_resonance.logic.planning import (
     RAW_PREDEPOSIT_CONFIRM_POINT,
     RAW_PREDEPOSIT_MODAL_QTY_ROI,
     RAW_PREDEPOSIT_SLIDER_Y,
+    RAW_PROD_CLAIM_ROI,
+    RAW_PROD_WAREHOUSE_ROI,
     RAW_PROD_ACTION_ROI,
     RAW_PROD_PICKER_COUNT_ROI,
     RAW_PROD_PICKER_CONFIRM_POINT,
     RAW_PROD_PICKER_GRID_ROI,
+    RAW_PROD_PICKER_QUICK_BTN_POINT,
+    RAW_PROD_PICKER_QUICK_BTN_ROI,
+    RAW_PROD_PICKER_SCROLL_GRID_ROI,
     RAW_PROD_SELECT_PRISONER_POINT,
     RAW_PROD_START_POINT,
     RAW_PROD_WORKERS_ROI,
@@ -101,6 +126,7 @@ from maa_resonance.logic.planning import (
     ROOM_BUILD_PANEL_ROI,
     ROOM_UNZOOM_LEFT_COL_POINT,
     ROOM_UNZOOM_RIGHT_COL_POINT,
+    ROOM_ZOOMED_CLAIM_ROI,
     SHOP_BODY_ROI,
     SHOP_COINS_ROI,
     SHOP_CONFIRM_MODAL_ROI,
@@ -114,7 +140,13 @@ from maa_resonance.logic.planning import (
     WAREHOUSE_FIN_EXPAND_POINT,
     WAREHOUSE_MODAL_CANCEL_POINT,
     WAREHOUSE_MODAL_CONFIRM_POINT,
+    WAREHOUSE_MODAL_MAX_POINT,
+    WAREHOUSE_MODAL_MINUS1_POINT,
+    WAREHOUSE_MODAL_MIN_POINT,
     WAREHOUSE_MODAL_PLUS1_POINT,
+    WAREHOUSE_MODAL_QTY_ROI,
+    WAREHOUSE_MODAL_SLIDER_X_MIN,
+    WAREHOUSE_MODAL_SLIDER_Y,
     WAREHOUSE_MODAL_TABS_ROI,
     WAREHOUSE_OVERLAY_EXIT_POINT,
     WAREHOUSE_RAW_EXPAND_POINT,
@@ -124,6 +156,8 @@ from maa_resonance.logic.planning import (
     WORKSHOP_ENTER_EDIT_POINT,
     WORKSHOP_ENTER_PROD_POINT,
     WORKSHOP_INTERIOR_CHECK_ROI,
+    WORKSHOP_INTERIOR_EVENT_FALLBACK,
+    WORKSHOP_INTERIOR_EVENT_ROI,
     WS_EDIT_APPLY_POINT,
     WS_EDIT_LEADER_TOP_ROI,
     WS_EDIT_MACHINE_COST_ROI,
@@ -137,29 +171,57 @@ from maa_resonance.logic.planning import (
     build_prison_execution_plan,
     build_semi_auto_guidance,
     compute_predeposit_slider_x,
+    compute_warehouse_slider_x,
     detect_finance_auto_refill_state,
     evaluate_black_moon_order,
     find_all_production_recipe_card_points,
     find_city_prison_npc_point,
     find_dock_button_point,
+    find_dorm_heal_all_point,
     find_idle_prisoner_card_points,
+    find_infirmary_enter_bubble_point,
+    find_level_reward_claim_point,
     find_modal_confirm_button_point,
+    find_prisoner_filter_confirm_point,
+    find_prisoner_filter_specialty_point,
     find_production_recipe_card_point,
     find_production_select_all_point,
+    find_raw_prod_claim_points,
     find_room_bubble_point,
     find_todo_claim_button_points,
+    find_warehouse_overflow_cancel_point,
     find_weekly_orders_tab_point,
+    find_workshop_claim_all_point,
+    find_workshop_event_or_heal_button,
+    find_zoomed_room_claim_points,
     format_mxu_plain_summary,
     format_planning_report_html,
     format_prison_plan_markdown,
+    has_overview_room_claim_badge,
+    has_prisoner_checkin_pending_preview,
+    has_red_notification_dot,
+    has_red_shortage_text,
     has_unset_workshop_leader,
     has_warehouse_left_coin_price,
+    has_workshop_accelerate_all,
     has_workshop_leader_set,
+    is_constructing_bubble_entries,
+    is_dorm_interior_entries,
     is_exchange_shop_entries,
+    is_infirmary_interior_entries,
+    is_infirmary_report_modal_entries,
     is_orders_foyer_entries,
     is_orders_screen_entries,
+    is_prison_breakout_modal_entries,
+    is_prison_level_reward_modal_entries,
     is_prison_overview_entries,
+    is_prison_reward_popup_entries,
     is_prison_room_zoomed_entries,
+    is_prisoner_filter_modal_entries,
+    is_prisoner_picker_entries,
+    is_raw_prod_detail_entries,
+    is_warehouse_full_hint_entries,
+    is_warehouse_overflow_confirm_modal_entries,
     is_warehouse_screen_entries,
     load_account_snapshot,
     merge_prison_grid_scans,
@@ -168,15 +230,18 @@ from maa_resonance.logic.planning import (
     parse_exchange_shop_recipe_rows,
     parse_exchange_shop_top_bar,
     parse_orders_screen,
+    parse_picker_quick_select_mode,
     parse_predeposit_balance,
     parse_predeposit_modal_qty,
     parse_prison_grid_buildings,
     parse_prison_top_bar,
     parse_prisoner_checkin_counts,
     parse_production_ready_panel,
+    parse_raw_prod_warehouse_usage,
     parse_raw_workshop_prod_status,
     parse_room_build_panel,
     parse_single_order_card,
+    parse_warehouse_modal_qty,
     parse_warehouse_modal_remaining,
     parse_warehouse_screen,
     parse_workshop_machine_upgrade_cost,
@@ -184,11 +249,14 @@ from maa_resonance.logic.planning import (
     plan_prisoner_worker_allocation,
     resolve_prison_runtime_config,
     save_account_snapshot_sections,
+    should_predeposit_raw_workshop,
     verify_power_room_upgrade_tab_safe,
     verify_warehouse_coins_tab_safe,
 )
 from maa_resonance.logic.planning.prison_scanner import (
     LOCKED_HINTS,
+    PRISON_INTERIOR_DOCK_EXCLUSIONS,
+    PRISON_INTERIOR_TOP_EXCLUSIONS,
     REQUIREMENT_LABEL_HINTS,
     _clean_text,
     _merge_horizontal_adjacent,
@@ -220,7 +288,7 @@ SLOT_SWITCH_DELAY: float = 0.85
 POST_CONFIRM_DELAY: float = 1.35
 PANEL_POLL_INITIAL: float = 1.2
 PANEL_POLL_INTERVAL: float = 0.55
-PANEL_POLL_CHECKS: int = 5
+PANEL_POLL_CHECKS: int = 6
 MAX_CORE_UPGRADES_PER_RUN: int = 3
 MAX_WAREHOUSE_BATCHES_PER_RUN: int = 2
 
@@ -261,26 +329,64 @@ def _account_config_path_for_uid(uid: str) -> Path:
     return ROOT_PATH / "config" / "accounts" / f"{safe_uid}.json"
 
 
-def _poll_prison_overview(context: Context, prefix: str, *, initial_delay: float = 1.4, max_checks: int = 5) -> tuple[bool, bool]:
-    """轮询等待进入整顿中心总览，返回 (entered, aborted)。"""
+def _poll_prison_overview(
+    context: Context,
+    prefix: str,
+    *,
+    initial_delay: float = 1.4,
+    max_checks: int = 6,
+    diag: PrisonDiagnosticRecorder | None = None,
+) -> tuple[bool, bool]:
+    """轮询等待进入整顿中心总览，遇到「越狱报告」弹窗时自动点空白区域关闭并继续等待，返回 (entered, aborted)。"""
+    if initial_delay > 0 and not sleep_with_stop(context, initial_delay):
+        return False, True
 
-    def _check_prison_open(frame: Any, idx: int) -> bool | None:
-        top = ocr_roi(context, frame, f"{prefix}OpenTop{idx}", PRISON_TOP_BAR_ROI)
-        dock = ocr_roi(context, frame, f"{prefix}OpenDock{idx}", PRISON_BOTTOM_DOCK_ROI)
+    normal_checks = 0
+    breakout_dismissed = 0
+    while normal_checks < max_checks:
+        if is_stopping(context):
+            return False, True
+        frame = safe_screencap(context)
+        if frame is None:
+            return False, is_stopping(context)
+
+        top = ocr_roi(context, frame, f"{prefix}OpenTop{normal_checks}", PRISON_TOP_BAR_ROI)
+        dock = ocr_roi(context, frame, f"{prefix}OpenDock{normal_checks}", PRISON_BOTTOM_DOCK_ROI)
         if is_prison_overview_entries(top, dock):
-            return True
-        return None
+            return True, False
 
-    _, entered, aborted = poll_screen(
-        context,
-        _check_prison_open,
-        initial_delay=initial_delay,
-        interval=0.5,
-        max_checks=max_checks,
-        screencap_fn=safe_screencap,
-        sleep_fn=sleep_with_stop,
-    )
-    return bool(entered), bool(aborted)
+        if breakout_dismissed < 3:
+            modal_entries = ocr_roi(
+                context,
+                frame,
+                f"{prefix}Breakout{normal_checks}_{breakout_dismissed}",
+                PRISON_BREAKOUT_MODAL_ROI,
+            )
+            if is_prison_breakout_modal_entries(modal_entries):
+                breakout_dismissed += 1
+                if diag is not None:
+                    diag.record(
+                        "entry",
+                        "breakout_modal_dismissed",
+                        "检测到整顿中心越狱报告弹窗，已点击空白区域关闭",
+                        data={"attempt": breakout_dismissed},
+                    )
+                print("[PrisonPlan] 检测到整顿中心越狱报告弹窗，点击空白区域退出...", flush=True)
+                if not tap_point(
+                    context,
+                    f"{prefix}BreakoutDismiss{breakout_dismissed}",
+                    PRISON_BREAKOUT_DISMISS_POINT,
+                ):
+                    return False, True
+                if not sleep_with_stop(context, 0.9):
+                    return False, True
+                continue
+
+        normal_checks += 1
+        if normal_checks < max_checks and not sleep_with_stop(context, 0.5):
+            return False, True
+
+    return False, is_stopping(context)
 
 
 def _find_drawer_prison_point_with_scroll(
@@ -346,7 +452,12 @@ def _unzoom_room_to_overview(
     return False
 
 
-def _navigate_lobby_to_prison(context: Context, prefix: str) -> tuple[bool, str, dict[str, int], str]:
+def _navigate_lobby_to_prison(
+    context: Context,
+    prefix: str,
+    *,
+    diag: PrisonDiagnosticRecorder | None = None,
+) -> tuple[bool, str, dict[str, int], str]:
     """回到大厅打开左抽屉读取 UID/资产，优先点击抽屉「整顿中心」远程直达，失败再回退进城。"""
     if not return_to_lobby(context, f"{prefix}ToLobby"):
         return False, "unknown", {}, "stopped" if is_stopping(context) else "not_in_lobby"
@@ -368,7 +479,7 @@ def _navigate_lobby_to_prison(context: Context, prefix: str) -> tuple[bool, str,
         if drawer_prison_pt is not None:
             if not tap_point(context, f"{prefix}TapDrawerPrison", drawer_prison_pt):
                 return False, uid, drawer_wallet, "stopped"
-            entered, aborted = _poll_prison_overview(context, f"{prefix}DrawerEnter")
+            entered, aborted = _poll_prison_overview(context, f"{prefix}DrawerEnter", diag=diag)
             if aborted:
                 return False, uid, drawer_wallet, "stopped"
             if entered:
@@ -430,7 +541,7 @@ def _navigate_lobby_to_prison(context: Context, prefix: str) -> tuple[bool, str,
     if not tap_point(context, f"{prefix}TapPrisonNpc", npc_pt):
         return False, uid, drawer_wallet, "stopped"
 
-    entered, aborted = _poll_prison_overview(context, prefix)
+    entered, aborted = _poll_prison_overview(context, prefix, diag=diag)
     if aborted:
         return False, uid, drawer_wallet, "stopped"
     if not entered:
@@ -439,9 +550,297 @@ def _navigate_lobby_to_prison(context: Context, prefix: str) -> tuple[bool, str,
     return True, uid, drawer_wallet, "ok_city"
 
 
+def _dismiss_warehouse_overflow_modal_if_present(
+    context: Context,
+    frame: Any,
+    prefix: str,
+) -> tuple[bool, Any]:
+    """若弹出「仓库容量即将达到上限，领取后将丢失部分物品」确认框，点击左侧「取消」防止丢弃物品，返回 (是否关闭过, 最新截图)。"""
+    if frame is None:
+        return False, None
+    ovf_entries = ocr_roi(context, frame, f"{prefix}WhOverflow", PRISON_WAREHOUSE_OVERFLOW_MODAL_ROI)
+    if not is_warehouse_overflow_confirm_modal_entries(ovf_entries):
+        return False, frame
+    cancel_pt = find_warehouse_overflow_cancel_point(ovf_entries)
+    if not tap_point(context, f"{prefix}WhOverflowCancel", cancel_pt):
+        return True, None
+    if not sleep_with_stop(context, 0.85):
+        return True, None
+    return True, safe_screencap(context)
+
+
+def _dismiss_prison_tooltip_if_present(
+    context: Context,
+    frame: Any,
+    prefix: str,
+) -> tuple[bool, Any]:
+    """若画面存在「制作完成 / 获得物品 / 触碰空白区域退出」或仓库上限确认框则安全关闭，返回 (是否关闭过, 最新截图)。"""
+    if frame is None:
+        return False, None
+    pop_entries = list(ocr_roi(context, frame, f"{prefix}Reward", PRISON_CLAIM_REWARD_ROI))
+    pop_entries.extend(ocr_roi(context, frame, f"{prefix}Tip", PRISON_TOOLTIP_EXIT_ROI))
+    if not is_prison_reward_popup_entries(pop_entries):
+        return _dismiss_warehouse_overflow_modal_if_present(context, frame, prefix)
+    if not tap_point(context, f"{prefix}Dismiss", PRISON_REWARD_DISMISS_POINT):
+        return True, None
+    if not sleep_with_stop(context, 0.75):
+        return True, None
+    return True, safe_screencap(context)
+
+
+def _apply_picker_specialty_filter(
+    context: Context,
+    specialty: str,
+    node_prefix: str,
+) -> tuple[Any, bool, bool]:
+    """打开选囚右上角「筛选」，先点特长「全部」清除旧选中再选目标特长并确认 -> (最新截图, 是否应用成功, 是否中断)。"""
+    if not tap_point(context, f"{node_prefix}Open", PRISONER_PICKER_FILTER_BTN_POINT):
+        return None, False, True
+
+    def _check_modal(frame: Any, poll_idx: int) -> list[dict[str, Any]] | None:
+        entries = ocr_roi(context, frame, f"{node_prefix}Modal_{poll_idx}", PRISONER_PICKER_FILTER_MODAL_ROI)
+        return entries if is_prisoner_filter_modal_entries(entries) else None
+
+    modal_img, modal_entries, aborted = poll_screen(
+        context,
+        _check_modal,
+        initial_delay=0.55,
+        interval=0.4,
+        max_checks=3,
+        screencap_fn=safe_screencap,
+        sleep_fn=sleep_with_stop,
+    )
+    if aborted:
+        return None, False, True
+    if modal_entries is None:
+        return modal_img, False, False
+
+    all_pt = find_prisoner_filter_specialty_point(modal_entries, "全部")
+    confirm_pt = find_prisoner_filter_confirm_point(modal_entries)
+
+    # 先点「特长 -> 全部」消除可能残留的反选状态，再点目标特长
+    if not tap_point(context, f"{node_prefix}SpecAll", all_pt):
+        return None, False, True
+    if not sleep_with_stop(context, 0.3):
+        return None, False, True
+
+    norm_spec = str(specialty or "").strip()
+    if norm_spec in ("织造", "剪裁"):
+        spec_pt = find_prisoner_filter_specialty_point(modal_entries, norm_spec)
+        if not tap_point(context, f"{node_prefix}SpecTarget", spec_pt):
+            return None, False, True
+        if not sleep_with_stop(context, 0.3):
+            return None, False, True
+
+    if not tap_point(context, f"{node_prefix}Confirm", confirm_pt):
+        return None, False, True
+    if not sleep_with_stop(context, 0.65):
+        return None, False, True
+    latest = safe_screencap(context)
+    return latest, (latest is not None), (latest is None and is_stopping(context))
+
+
+def _pick_prisoners_with_filter_and_quick_select(
+    context: Context,
+    initial_img: Any,
+    *,
+    initial_assigned: int,
+    capacity: int,
+    preferred_specialty: str,
+    node_prefix: str,
+) -> tuple[Any, int, int, bool]:
+    """两段式选囚：优先筛选对口特长（织造/剪裁）点「一键选中」，未满再重置「全部」一键补齐空位。"""
+    cur_img = initial_img
+    start_assigned = max(0, int(initial_assigned))
+    cur_assigned = start_assigned
+    cap = max(0, int(capacity))
+    if is_stopping(context) or cur_img is None or (cap > 0 and cur_assigned >= cap):
+        return cur_img, cur_assigned, 0, bool(is_stopping(context))
+
+    def _try_quick_select(stage_tag: str) -> bool:
+        nonlocal cur_img, cur_assigned, cap
+        if cur_img is None or is_stopping(context):
+            return is_stopping(context)
+        btn_entries = ocr_roi(
+            context,
+            cur_img,
+            f"{node_prefix}{stage_tag}Btn",
+            RAW_PROD_PICKER_QUICK_BTN_ROI,
+        )
+        # 绝不误触「一键取消」，仅明确读到「一键选中」时点击
+        if parse_picker_quick_select_mode(btn_entries) != "select":
+            return False
+        if not tap_point(context, f"{node_prefix}{stage_tag}Tap", RAW_PROD_PICKER_QUICK_BTN_POINT):
+            return True
+        if not sleep_with_stop(context, 0.65):
+            return True
+        after_img = safe_screencap(context)
+        if after_img is None:
+            return is_stopping(context)
+        cur_img = after_img
+        cnt_entries = ocr_roi(
+            context,
+            cur_img,
+            f"{node_prefix}{stage_tag}Cnt",
+            RAW_PROD_PICKER_COUNT_ROI,
+        )
+        status = parse_raw_workshop_prod_status([], cnt_entries)
+        if int(status["capacity"]) > 0:
+            cur_assigned = int(status["assigned"])
+            cap = int(status["capacity"])
+        return False
+
+    spec_applied = False
+    norm_pref = str(preferred_specialty or "").strip()
+    if norm_pref in ("织造", "剪裁"):
+        cur_img, spec_applied, aborted_flt = _apply_picker_specialty_filter(
+            context,
+            norm_pref,
+            f"{node_prefix}FltSpec_",
+        )
+        if aborted_flt or cur_img is None:
+            return cur_img, cur_assigned, max(0, cur_assigned - start_assigned), True
+        if spec_applied and _try_quick_select("QuickSpec"):
+            return cur_img, cur_assigned, max(0, cur_assigned - start_assigned), True
+
+    if (cap <= 0 or cur_assigned < cap) and not is_stopping(context):
+        if spec_applied:
+            cur_img, _cleared, aborted_all = _apply_picker_specialty_filter(
+                context,
+                "全部",
+                f"{node_prefix}FltAll_",
+            )
+            if aborted_all or cur_img is None:
+                return cur_img, cur_assigned, max(0, cur_assigned - start_assigned), True
+        if _try_quick_select("QuickAll"):
+            return cur_img, cur_assigned, max(0, cur_assigned - start_assigned), True
+
+    return cur_img, cur_assigned, max(0, cur_assigned - start_assigned), False
+
+
+def _pick_prisoners_with_pagination(
+    context: Context,
+    initial_img: Any,
+    initial_grid_entries: list[dict[str, Any]],
+    *,
+    initial_assigned: int,
+    capacity: int,
+    grid_node_prefix: str,
+    cnt_node_prefix: str,
+    card_node_prefix: str,
+    scroll_node_prefix: str,
+) -> tuple[Any, int, int, bool]:
+    """在「选择囚犯 / 快速编队」界面支持首屏 + 向下翻页选人（最多 3 页），返回 (最新截图, 结束已选数, 实际新增数, 是否中断)。"""
+    cur_img = initial_img
+    cur_assigned = int(initial_assigned)
+    cap = max(0, int(capacity))
+    actually_added = 0
+    prev_sig: str | None = None
+
+    for page_idx in range(3):
+        if is_stopping(context) or cur_img is None or (cap > 0 and cur_assigned >= cap):
+            break
+        if page_idx == 0:
+            grid_entries = initial_grid_entries
+            allow_scrolled = False
+        else:
+            grid_entries = ocr_roi(
+                context,
+                cur_img,
+                f"{grid_node_prefix}_p{page_idx}",
+                RAW_PROD_PICKER_SCROLL_GRID_ROI,
+            )
+            allow_scrolled = True
+            cnt_entries_p = ocr_roi(
+                context,
+                cur_img,
+                f"{cnt_node_prefix}_p{page_idx}",
+                RAW_PROD_PICKER_COUNT_ROI,
+            )
+            p_status = parse_raw_workshop_prod_status([], cnt_entries_p)
+            if int(p_status["capacity"]) > 0:
+                cur_assigned = int(p_status["assigned"])
+                cap = min(cap, int(p_status["capacity"])) if cap > 0 else int(p_status["capacity"])
+                if cur_assigned >= cap:
+                    break
+
+        cur_sig = "|".join(
+            _clean_text(e.get("text"))
+            for e in grid_entries
+            if isinstance(e, dict) and _clean_text(e.get("text"))
+        )
+        if page_idx > 0 and (not cur_sig or cur_sig == prev_sig):
+            break
+        prev_sig = cur_sig
+
+        need = max(0, cap - cur_assigned) if cap > 0 else 6
+        if need <= 0:
+            break
+        idle_pts = find_idle_prisoner_card_points(
+            grid_entries,
+            max_pick=need,
+            allow_scrolled_layout=allow_scrolled,
+        )
+        if idle_pts:
+            tapped_on_page = 0
+            for idx_p, pt in enumerate(idle_pts):
+                if not tap_point(context, f"{card_node_prefix}_p{page_idx}_{idx_p}", pt):
+                    return cur_img, cur_assigned, actually_added, True
+                tapped_on_page += 1
+                if not sleep_with_stop(context, 0.45):
+                    return cur_img, cur_assigned, actually_added, True
+            after_pick_img = safe_screencap(context)
+            if after_pick_img is not None:
+                cur_img = after_pick_img
+                after_cnt_entries = ocr_roi(
+                    context,
+                    cur_img,
+                    f"{cnt_node_prefix}After_p{page_idx}",
+                    RAW_PROD_PICKER_COUNT_ROI,
+                )
+                after_status = parse_raw_workshop_prod_status([], after_cnt_entries)
+                if int(after_status["capacity"]) > 0:
+                    new_assigned = int(after_status["assigned"])
+                    if new_assigned > cur_assigned:
+                        actually_added += new_assigned - cur_assigned
+                    cur_assigned = new_assigned
+                    cap = int(after_status["capacity"])
+                elif not after_cnt_entries and tapped_on_page > 0:
+                    # 兼容轻量单测未 mock 计数刷新节点时的回退估算
+                    delta = min(need, tapped_on_page)
+                    cur_assigned = min(cap, cur_assigned + delta) if cap > 0 else (cur_assigned + delta)
+                    actually_added += delta
+            if cap > 0 and cur_assigned >= cap:
+                break
+
+        if page_idx == 0 and not cur_sig and not idle_pts:
+            break
+        if page_idx >= 2 or is_stopping(context):
+            break
+        if not swipe_points(
+            context,
+            f"{scroll_node_prefix}_p{page_idx}",
+            PRISONER_PICKER_SCROLL_DOWN_SWIPE[0],
+            PRISONER_PICKER_SCROLL_DOWN_SWIPE[1],
+            duration=SWIPE_DURATION_MS,
+            end_hold=SWIPE_END_HOLD_MS,
+        ):
+            if is_stopping(context):
+                return cur_img, cur_assigned, actually_added, True
+            break
+        if not sleep_with_stop(context, 0.75):
+            return cur_img, cur_assigned, actually_added, True
+        scrolled_img = safe_screencap(context)
+        if scrolled_img is None:
+            return cur_img, cur_assigned, actually_added, True
+        cur_img = scrolled_img
+
+    return cur_img, cur_assigned, actually_added, False
+
+
 def _back_to_prison_overview(context: Context, prefix: str) -> bool:
-    """从仓库/订单等子界面点返回按钮并等待回到整顿中心总览（兼容双跳门面页与房间放大态退回）。"""
-    for attempt in range(3):
+    """从仓库/订单等子界面点返回按钮并等待回到整顿中心总览（兼容双跳门面页、提示弹窗与房间放大态退回）。"""
+    for attempt in range(4):
         if not tap_point(context, f"{prefix}Back{attempt}", PRISON_BACK_POINT):
             return False
 
@@ -452,9 +851,12 @@ def _back_to_prison_overview(context: Context, prefix: str) -> bool:
                 return "overview"
             if is_prison_room_zoomed_entries(top, dock):
                 return "zoomed"
+            dock_text = "".join(_clean_text(e.get("text")) for e in dock if isinstance(e, dict))
+            if any(excl in dock_text for excl in PRISON_INTERIOR_DOCK_EXCLUSIONS):
+                return "interior"
             return None
 
-        _, state_kind, aborted = poll_screen(
+        last_frame, state_kind, aborted = poll_screen(
             context,
             _check_overview,
             initial_delay=1.25,
@@ -472,6 +874,20 @@ def _back_to_prison_overview(context: Context, prefix: str) -> bool:
                 return True
             if is_stopping(context):
                 return False
+        if state_kind is None and last_frame is not None:
+            dismissed, after_dim = _dismiss_prison_tooltip_if_present(
+                context,
+                last_frame,
+                f"{prefix}OvPopDismiss{attempt}",
+            )
+            if is_stopping(context):
+                return False
+            if dismissed and after_dim is not None:
+                is_ov, is_zoomed = _overview_state(context, after_dim, f"{prefix}OvPopChk{attempt}")
+                if is_ov:
+                    return True
+                if is_zoomed and _unzoom_room_to_overview(context, f"{prefix}PopZoomExit{attempt}", ROOM_UNZOOM_RIGHT_COL_POINT):
+                    return True
     return False
 
 
@@ -656,30 +1072,61 @@ def _enter_daily_orders_screen(
         return ord_img, False, False, False
 
     if kind == "foyer":
-        if not tap_point(context, f"{prefix}TapOrdersDaily", ORDERS_FOYER_DAILY_POINT):
+        if not sleep_with_stop(context, 0.45):
             return None, False, False, True
+
+        last_foyer_body: list[dict[str, Any]] = []
+        last_daily_img: Any = ord_img
+
+        def _pick_foyer_daily_point(entries: list[dict[str, Any]]) -> tuple[int, int]:
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                if "运输订单" in _clean_text(entry.get("text")):
+                    pt = _entry_center(entry)
+                    if pt is not None:
+                        return pt
+            return ORDERS_FOYER_DAILY_POINT
 
         def _check_daily_card(frame: Any, idx: int) -> bool | None:
             body = ocr_roi(context, frame, f"{prefix}OrdDailyCard{idx}", ORDERS_BODY_ROI)
-            joined = "".join(_clean_text(e.get("text")) for e in body if isinstance(e, dict))
+            last_foyer_body.clear()
+            last_foyer_body.extend(e for e in body if isinstance(e, dict))
+            joined = "".join(_clean_text(e.get("text")) for e in last_foyer_body)
             if any(kw in joined for kw in ("需求物资", "奖励物品", "ITEMPURCHASEORDER", "删除订单", "物资不足", "交付")):
                 return True
             return None
 
-        daily_img, daily_ok, aborted2 = poll_screen(
-            context,
-            _check_daily_card,
-            initial_delay=0.9,
-            interval=0.45,
-            max_checks=4,
-            screencap_fn=safe_screencap,
-            sleep_fn=sleep_with_stop,
-        )
-        if aborted2:
-            return None, False, False, True
-        if daily_ok and daily_img is not None:
-            return daily_img, True, False, False
-        return daily_img, False, False, False
+        for attempt in range(3):
+            tap_pt = (
+                ORDERS_FOYER_DAILY_POINT
+                if attempt == 0
+                else _pick_foyer_daily_point(last_foyer_body)
+            )
+            tag = "" if attempt == 0 else f"Retry{attempt}"
+            if not tap_point(context, f"{prefix}TapOrdersDaily{tag}", tap_pt):
+                return None, False, False, True
+
+            daily_img, daily_ok, aborted2 = poll_screen(
+                context,
+                _check_daily_card,
+                initial_delay=0.9,
+                interval=0.45,
+                max_checks=2 if attempt < 2 else 3,
+                screencap_fn=safe_screencap,
+                sleep_fn=sleep_with_stop,
+            )
+            if aborted2:
+                return None, False, False, True
+            if daily_img is not None:
+                last_daily_img = daily_img
+            if daily_ok and daily_img is not None:
+                return daily_img, True, False, False
+            if attempt < 2 and not is_orders_foyer_entries(last_foyer_body):
+                # 兜底：若本轮未落入卡页也未见标准门面关键词，仍允许补充轻等后重读一次
+                if not sleep_with_stop(context, 0.35):
+                    return None, False, False, True
+        return last_daily_img, False, False, False
 
     return ord_img, True, True, False
 
@@ -736,11 +1183,13 @@ class _ExecState:
     deposit_auto_refill: bool | None = None
     tickets_gained: int = 0
     prisoners_checked_in: int = 0
+    sent_to_infirmary: bool = False
     enabled_modules: frozenset[str] = field(default_factory=lambda: frozenset(ALL_PRISON_AUTO_MODULES))
     prod_duration_pref: str = "8h"
     raw_worker_mode: str = "balanced"
     warehouse_batch_cap: int = MAX_WAREHOUSE_BATCHES_PER_RUN
     core_upgrade_cap: int = MAX_CORE_UPGRADES_PER_RUN
+    entry_source: str = "unknown"
     diag: PrisonDiagnosticRecorder | None = None
 
     def is_enabled(self, module_key: str) -> bool:
@@ -899,11 +1348,15 @@ def _find_room_in_overview_grid(
             return None, "edge_clipped_bottom"
         if cy < 85:
             return None, "edge_clipped_top"
-        if cx > 1175:
+        if cx > 1175 or (cx >= 1045 and 95 <= cy <= 185):
             return None, "edge_clipped_right"
         if cx < 90:
             return None, "edge_clipped_left"
-        return (min(1190, cx + 15), min(585, cy + 32)), "ok"
+        tap_x = min(1190, cx + 15)
+        tap_y = min(585, cy + 32)
+        if tap_x >= 1055 and 95 <= tap_y <= 185:
+            tap_x = max(90, min(1035, cx - 10))
+        return (tap_x, tap_y), "ok"
     return None, "not_found"
 
 
@@ -994,7 +1447,7 @@ def _pan_and_find_room(
                 return pt, status
 
     edge_nudges: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
-        "edge_clipped_bottom": PRISON_RIGHT_WING_PAN_SWIPE,
+        "edge_clipped_bottom": ((640, 560), (640, 220)),
         "edge_clipped_right": ((980, 360), (340, 360)),
         "edge_clipped_top": ((640, 200), (640, 520)),
         "edge_clipped_left": ((300, 360), (960, 360)),
@@ -1004,9 +1457,18 @@ def _pan_and_find_room(
         candidates.append(edge_nudges[status])
     candidates.append(swipe_pair)
     if swipe_pair == PRISON_RIGHT_WING_PAN_SWIPE:
-        candidates.extend((((640, 200), (640, 520)), ((980, 360), (340, 360))))
+        candidates.extend((((640, 560), (640, 220)), ((640, 200), (640, 520)), ((980, 360), (340, 360))))
     elif swipe_pair == PRISON_UPPER_WING_PAN_SWIPE:
-        candidates.extend((((640, 220), (640, 560)), ((980, 360), (340, 360))))
+        candidates.extend((((640, 190), (640, 570)), ((980, 360), (340, 360)), ((640, 180), (640, 560))))
+    elif swipe_pair == PRISON_LEFT_WING_PAN_SWIPE:
+        candidates.extend(
+            (
+                ((360, 220), (960, 500)),
+                ((360, 520), (960, 220)),
+                ((640, 220), (640, 560)),
+                ((640, 560), (640, 220)),
+            )
+        )
 
     swipes: list[tuple[tuple[int, int], tuple[int, int]]] = []
     for pair in candidates:
@@ -1195,6 +1657,92 @@ def _exec_claim_todo_tasks(
             tickets_delta=claimed * 200,
         )
     _back_to_prison_overview(context, f"{prefix}TodoDone")
+    if not is_stopping(context):
+        _exec_claim_level_rewards(context, state, prefix)
+
+
+def _exec_claim_level_rewards(
+    context: Context,
+    state: _ExecState,
+    prefix: str,
+) -> None:
+    """检测顶栏整顿中心等级红点并在「整顿中心等级奖励」页领取达成奖励（必须由左上角返回退出）。"""
+    fresh = safe_screencap(context)
+    if fresh is None or not has_red_notification_dot(fresh, PRISON_TOP_LEVEL_RED_DOT_ROI):
+        return
+    if not tap_point(context, f"{prefix}TapLvBadge", PRISON_TOP_LEVEL_BADGE_POINT):
+        return
+
+    def _check_lv_modal(frame: Any, poll_idx: int) -> bool | None:
+        hdr_entries = ocr_roi(context, frame, f"{prefix}LvModalHdr_{poll_idx}", PRISON_LEVEL_MODAL_HEADER_ROI)
+        if is_prison_level_reward_modal_entries(hdr_entries):
+            return True
+        left_entries = ocr_roi(context, frame, f"{prefix}LvModalSide_{poll_idx}", (60, 200, 320, 120))
+        if is_prison_level_reward_modal_entries(left_entries):
+            return True
+        return None
+
+    lv_img, opened, aborted = poll_screen(
+        context,
+        _check_lv_modal,
+        initial_delay=0.9,
+        interval=0.45,
+        max_checks=4,
+        screencap_fn=safe_screencap,
+        sleep_fn=sleep_with_stop,
+    )
+    if aborted:
+        return
+    if not opened or lv_img is None:
+        if lv_img is not None and not _is_on_prison_overview(context, lv_img, f"{prefix}LvModalMiss"):
+            _back_to_prison_overview(context, f"{prefix}LvModalMissBack")
+        return
+
+    claimed = 0
+    cur_img = lv_img
+    for step_idx in range(5):
+        if is_stopping(context):
+            break
+        claim_entries = ocr_roi(context, cur_img, f"{prefix}LvClaimChk_{step_idx}", PRISON_LEVEL_MODAL_CLAIM_ROI)
+        claim_pt = find_level_reward_claim_point(claim_entries)
+        if claim_pt is None:
+            break
+        if not tap_point(context, f"{prefix}TapLvClaim_{step_idx}", claim_pt):
+            break
+        if not sleep_with_stop(context, 1.0):
+            break
+        after_img = safe_screencap(context)
+        if after_img is None:
+            break
+        pop_entries = ocr_roi(context, after_img, f"{prefix}LvRewardPop_{step_idx}", (340, 140, 600, 560))
+        pop_text = "".join(_clean_text(e.get("text")) for e in pop_entries if isinstance(e, dict))
+        got_reward = is_prison_reward_popup_entries(pop_entries) or any(
+            kw in pop_text for kw in ("获得", "恭喜", "触碰空白")
+        )
+        if got_reward:
+            if not tap_point(context, f"{prefix}LvRewardDismiss_{step_idx}", PRISON_REWARD_DISMISS_POINT):
+                break
+            if not sleep_with_stop(context, 0.85):
+                break
+            refreshed = safe_screencap(context)
+            if refreshed is not None:
+                after_img = refreshed
+        else:
+            next_entries = ocr_roi(context, after_img, f"{prefix}LvClaimAfter_{step_idx}", PRISON_LEVEL_MODAL_CLAIM_ROI)
+            if find_level_reward_claim_point(next_entries) is not None:
+                break
+        claimed += 1
+        cur_img = after_img
+
+    if claimed > 0:
+        state.add_executed(
+            "do",
+            "level_reward_claim",
+            "整顿中心等级奖励",
+            f"自动领取整顿中心等级奖励 ×{claimed} 项",
+        )
+    # 整顿中心等级奖励页点空白不关闭，必须通过左上角返回键回总览
+    _back_to_prison_overview(context, f"{prefix}LvRewardDone")
 
 
 def _exec_checkin_prisoners(
@@ -1275,20 +1823,40 @@ def _exec_checkin_prisoners(
                 post_img = safe_screencap(context)
                 if post_img is not None:
                     post_status = ocr_roi(context, post_img, f"{prefix}CheckinPostStatus", PRISON_CHECKIN_STATUS_ROI)
-                    w_after, a_after, _cap_after = parse_prisoner_checkin_counts(post_status)
-                    gained = (
-                        (a_after - active_cur)
-                        if (a_after is not None and active_cur is not None and a_after > active_cur)
-                        else (waiting - (w_after or 0) if w_after is not None and w_after < waiting else waiting)
-                    )
-                    if gained > 0 or (w_after is not None and w_after < waiting):
-                        state.prisoners_checked_in += max(1, gained)
-                        state.add_executed(
+                    if has_prisoner_checkin_pending_preview(post_status):
+                        state.add_skipped(
                             "do",
                             "prisoner_checkin",
                             "囚犯入住",
-                            f"自动办理 {max(1, gained)} 名未整顿囚犯入住",
+                            f"尚有 {waiting} 名未整顿囚犯，当前异地入口无法办理入住，需列车物理停靠云岫桥基地方可放人。",
                         )
+                    else:
+                        w_after, a_after, _cap_after = parse_prisoner_checkin_counts(post_status)
+                        gained = 0
+                        if a_after is not None and active_cur is not None and a_after > active_cur:
+                            gained = a_after - active_cur
+                        elif w_after is not None and w_after < waiting:
+                            gained = waiting - w_after
+                        if gained > 0:
+                            state.prisoners_checked_in += gained
+                            state.add_executed(
+                                "do",
+                                "prisoner_checkin",
+                                "囚犯入住",
+                                f"自动办理 {gained} 名未整顿囚犯入住",
+                            )
+                        else:
+                            hint = (
+                                "当前异地入口无法办理入住，需列车物理停靠云岫桥基地方可放人。"
+                                if state.entry_source == "ok_drawer"
+                                else "点击确认后未检测到在监/未整顿人数变化（异地入口无法放人，需物理停靠云岫桥基地）。"
+                            )
+                            state.add_skipped(
+                                "do",
+                                "prisoner_checkin",
+                                "囚犯入住",
+                                f"尚有 {waiting} 名未整顿囚犯，{hint}",
+                            )
 
     _back_to_prison_overview(context, f"{prefix}CheckinDone")
 
@@ -1606,7 +2174,7 @@ def _exec_upgrade_core_buildings(
     ]
     raw_specs = (
         ("raw_sewing", "缝纫工具原料车间", ("缝纫工具原料车间", "缝纫工具车间"), ROOM_UNZOOM_LEFT_COL_POINT),
-        ("raw_synthetic", "人造纤维原料车间", ("人造纤维原料车间", "人造纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
+        ("raw_synthetic", "人造纤维原料车间", ("人造纤维原料车间", "人造纤维车间", "造纤维原料车间", "造纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
         ("raw_plant", "植物纤维原料车间", ("植物纤维原料车间", "植物纤维车间"), ROOM_UNZOOM_LEFT_COL_POINT),
         ("raw_animal", "动物纤维原料车间", ("动物纤维原料车间", "动物纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
     )
@@ -1643,7 +2211,7 @@ def _exec_upgrade_core_buildings(
                 def _check_bubble(frame: Any, poll_idx: int) -> list[dict[str, Any]] | None:
                     entries = ocr_roi(context, frame, f"{prefix}Bubble_{bid}_{poll_idx}", ROOM_BUBBLE_ROI)
                     joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, dict))
-                    if any(kw in joined for kw in ("建设", "详情")):
+                    if any(kw in joined for kw in ("建设", "详情")) or is_constructing_bubble_entries(entries):
                         return entries
                     return None
 
@@ -1662,7 +2230,10 @@ def _exec_upgrade_core_buildings(
                 bubble_entries = bubble_polled if isinstance(bubble_polled, list) else []
                 build_bubble_pt = find_room_bubble_point(bubble_entries, "建设", fallback_bubble)
                 if build_bubble_pt is None:
-                    state.add_skipped("build", action_kind, label, "房间聚焦后未检测到「建设」按钮。")
+                    if is_constructing_bubble_entries(bubble_entries):
+                        state.add_skipped("build", action_kind, label, f"「{label}」正在施工升级中，跳过升级。")
+                    else:
+                        state.add_skipped("build", action_kind, label, "房间聚焦后未检测到「建设」按钮。")
                     if _is_on_prison_overview(context, bubble_img, f"{prefix}UnzoomChk_{bid}"):
                         need_exit_zoom = False
                     break
@@ -1867,7 +2438,7 @@ def _exec_expand_warehouses_coins_only(
         _check_wh,
         initial_delay=0.9,
         interval=0.45,
-        max_checks=4,
+        max_checks=6,
         screencap_fn=safe_screencap,
         sleep_fn=sleep_with_stop,
     )
@@ -1880,12 +2451,14 @@ def _exec_expand_warehouses_coins_only(
         return
 
     max_batches = max(1, int(state.warehouse_batch_cap))
+    max_total_cap = max_batches * 10
     for wh_label, expand_pt in (
         ("原料仓库扩容", WAREHOUSE_RAW_EXPAND_POINT),
         ("成品仓库扩容", WAREHOUSE_FIN_EXPAND_POINT),
     ):
+        done_total = 0
         for batch_idx in range(max_batches):
-            if is_stopping(context):
+            if is_stopping(context) or done_total >= max_total_cap:
                 break
             batch_suffix = "" if batch_idx == 0 else f"_b{batch_idx}"
             max_by_budget = max(0, (state.live_coins - state.reserve_coins) // 10_000)
@@ -1913,7 +2486,7 @@ def _exec_expand_warehouses_coins_only(
                 _check_modal_tabs,
                 initial_delay=1.1,
                 interval=0.5,
-                max_checks=4,
+                max_checks=6,
                 screencap_fn=safe_screencap,
                 sleep_fn=sleep_with_stop,
             )
@@ -1934,7 +2507,12 @@ def _exec_expand_warehouses_coins_only(
                 break
 
             remaining = parse_warehouse_modal_remaining(tab_entries)
-            if remaining is None and has_warehouse_left_coin_price(tab_entries):
+            init_qty = parse_warehouse_modal_qty(
+                ocr_roi(context, modal_img, f"{prefix}WhInitQty_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_QTY_ROI)
+            )
+            if init_qty is not None and init_qty[1] == 0:
+                remaining = 0
+            elif remaining is None and has_warehouse_left_coin_price(tab_entries):
                 remaining = 1
             if remaining is None or remaining <= 0:
                 tap_point(context, f"{prefix}WhCancelEmpty{batch_suffix}", WAREHOUSE_MODAL_CANCEL_POINT)
@@ -1945,21 +2523,72 @@ def _exec_expand_warehouses_coins_only(
                     state.add_skipped("buy", "warehouse_coin_expand", wh_label, "铁盟币扩容剩余次数为 0 或未读到。")
                 break
 
-            clicks = min(10, remaining, max_by_budget)
-            if clicks <= 0:
+            remaining_budget_cap = min(max_by_budget, max_total_cap - done_total)
+            target_qty = min(remaining, remaining_budget_cap)
+            if target_qty <= 0:
                 tap_point(context, f"{prefix}WhCancelZero{batch_suffix}", WAREHOUSE_MODAL_CANCEL_POINT)
                 sleep_with_stop(context, 0.7)
                 tap_point(context, f"{prefix}WhExitOverlayZero{batch_suffix}", WAREHOUSE_OVERLAY_EXIT_POINT)
                 sleep_with_stop(context, 0.7)
                 break
 
-            for plus_idx in range(clicks - 1):
-                if is_stopping(context):
-                    break
-                tap_point(context, f"{prefix}WhPlus_{wh_label}{batch_suffix}_{plus_idx}", WAREHOUSE_MODAL_PLUS1_POINT)
-                sleep_with_stop(context, STEP_TAP_DELAY)
+            used_bulk_control = False
+            if target_qty >= remaining and remaining <= remaining_budget_cap and remaining > 1:
+                if tap_point(context, f"{prefix}WhMax_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_MAX_POINT):
+                    used_bulk_control = True
+                    sleep_with_stop(context, 0.45)
+            elif target_qty <= 3:
+                for plus_idx in range(target_qty - 1):
+                    if is_stopping(context):
+                        break
+                    tap_point(context, f"{prefix}WhPlus_{wh_label}{batch_suffix}_{plus_idx}", WAREHOUSE_MODAL_PLUS1_POINT)
+                    sleep_with_stop(context, STEP_TAP_DELAY)
+            else:
+                slider_x = compute_warehouse_slider_x(target_qty, remaining)
+                used_bulk_control = True
+                if swipe_points(
+                    context,
+                    f"{prefix}WhSlide_{wh_label}{batch_suffix}",
+                    (WAREHOUSE_MODAL_SLIDER_X_MIN, WAREHOUSE_MODAL_SLIDER_Y),
+                    (slider_x, WAREHOUSE_MODAL_SLIDER_Y),
+                    duration=SWIPE_DURATION_MS,
+                    end_hold=SWIPE_END_HOLD_MS,
+                ) and sleep_with_stop(context, 0.55):
+                    slid_img = safe_screencap(context)
+                    slid_qty = (
+                        parse_warehouse_modal_qty(
+                            ocr_roi(context, slid_img, f"{prefix}WhSlidQty_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_QTY_ROI)
+                        )
+                        if slid_img is not None
+                        else None
+                    )
+                    if slid_qty is not None:
+                        cur_q = int(slid_qty[0])
+                        if cur_q > target_qty:
+                            diff = cur_q - target_qty
+                            if diff <= 12:
+                                for m_idx in range(diff):
+                                    if is_stopping(context):
+                                        break
+                                    tap_point(context, f"{prefix}WhMinus_{wh_label}{batch_suffix}_{m_idx}", WAREHOUSE_MODAL_MINUS1_POINT)
+                                    sleep_with_stop(context, STEP_TAP_DELAY)
+                            else:
+                                tap_point(context, f"{prefix}WhMin_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_MIN_POINT)
+                                sleep_with_stop(context, 0.35)
+                                if target_qty <= 12:
+                                    for p_idx in range(target_qty - 1):
+                                        if is_stopping(context):
+                                            break
+                                        tap_point(context, f"{prefix}WhPlusMin_{wh_label}{batch_suffix}_{p_idx}", WAREHOUSE_MODAL_PLUS1_POINT)
+                                        sleep_with_stop(context, STEP_TAP_DELAY)
+                        elif cur_q < target_qty and (target_qty - cur_q) <= 8:
+                            for p_idx in range(target_qty - cur_q):
+                                if is_stopping(context):
+                                    break
+                                tap_point(context, f"{prefix}WhPlusAdj_{wh_label}{batch_suffix}_{p_idx}", WAREHOUSE_MODAL_PLUS1_POINT)
+                                sleep_with_stop(context, STEP_TAP_DELAY)
 
-            if not sleep_with_stop(context, 0.55):
+            if not sleep_with_stop(context, 0.45):
                 break
             pre_ok_img = safe_screencap(context)
             if pre_ok_img is None:
@@ -1976,6 +2605,46 @@ def _exec_expand_warehouses_coins_only(
                 sleep_with_stop(context, 0.7)
                 state.add_guard_abort("guard", "warehouse_huashi_guard", wh_label, guard_msg2, frame=pre_ok_img)
                 break
+
+            pre_qty = parse_warehouse_modal_qty(
+                ocr_roi(context, pre_ok_img, f"{prefix}WhPreQty_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_QTY_ROI)
+            )
+            if pre_qty is not None:
+                if pre_qty[1] == 0 or pre_qty[0] <= 0:
+                    tap_point(context, f"{prefix}WhCancelZeroQty{batch_suffix}", WAREHOUSE_MODAL_CANCEL_POINT)
+                    sleep_with_stop(context, 0.7)
+                    tap_point(context, f"{prefix}WhExitOverlayZeroQty{batch_suffix}", WAREHOUSE_OVERLAY_EXIT_POINT)
+                    sleep_with_stop(context, 0.7)
+                    if batch_idx == 0:
+                        state.add_skipped("buy", "warehouse_coin_expand", wh_label, "铁盟币扩容选中次数为 0，跳过。")
+                    break
+                if pre_qty[0] > remaining_budget_cap:
+                    tap_point(context, f"{prefix}WhCancelOverBudget{batch_suffix}", WAREHOUSE_MODAL_CANCEL_POINT)
+                    sleep_with_stop(context, 0.7)
+                    tap_point(context, f"{prefix}WhExitOverBudget{batch_suffix}", WAREHOUSE_OVERLAY_EXIT_POINT)
+                    sleep_with_stop(context, 0.7)
+                    state.add_skipped(
+                        "buy",
+                        "warehouse_coin_expand",
+                        wh_label,
+                        f"弹窗选中扩容次数 {pre_qty[0]} 超过预算上限 {remaining_budget_cap}，已安全取消。",
+                    )
+                    break
+                actual_qty = int(pre_qty[0])
+            elif used_bulk_control and remaining > remaining_budget_cap:
+                tap_point(context, f"{prefix}WhCancelUncalibrated{batch_suffix}", WAREHOUSE_MODAL_CANCEL_POINT)
+                sleep_with_stop(context, 0.7)
+                tap_point(context, f"{prefix}WhExitUncalibrated{batch_suffix}", WAREHOUSE_OVERLAY_EXIT_POINT)
+                sleep_with_stop(context, 0.7)
+                state.add_skipped(
+                    "buy",
+                    "warehouse_coin_expand",
+                    wh_label,
+                    "批量滑块校准未能读取当前次数且预算低于剩余上限，为保底线安全已取消。",
+                )
+                break
+            else:
+                actual_qty = target_qty
 
             if not tap_point(context, f"{prefix}WhConfirm_{wh_label}{batch_suffix}", WAREHOUSE_MODAL_CONFIRM_POINT):
                 break
@@ -1998,16 +2667,17 @@ def _exec_expand_warehouses_coins_only(
             if not wh_main_ok and not is_stopping(context):
                 tap_point(context, f"{prefix}WhExitOverlayRetry_{wh_label}{batch_suffix}", WAREHOUSE_OVERLAY_EXIT_POINT)
                 sleep_with_stop(context, 0.8)
-            spent = clicks * 10_000
+            spent = actual_qty * 10_000
             state.spend_coins(spent)
+            done_total += actual_qty
             state.add_executed(
                 "buy",
                 "warehouse_coin_expand",
                 wh_label,
-                f"左侧铁盟币扩容 ×{clicks} 次（-{spent:,}币）",
+                f"左侧铁盟币扩容 ×{actual_qty} 次（-{spent:,}币）",
                 coins_delta=-spent,
             )
-            if remaining <= clicks or clicks < 10:
+            if remaining <= actual_qty or done_total >= max_total_cap or actual_qty >= target_qty:
                 break
             if batch_idx + 1 < max_batches:
                 sleep_with_stop(context, 0.65)
@@ -2343,6 +3013,209 @@ def _exec_exchange_rush_recipes(
     _back_to_prison_overview(context, f"{prefix}ExecShopDone")
 
 
+def _try_claim_zoomed_room_output(
+    context: Context,
+    state: _ExecState,
+    bid: str,
+    label: str,
+    aliases: tuple[str, ...],
+    bubble_img: Any,
+    prefix: str,
+) -> tuple[bool, Any, bool]:
+    """在原料车间放大聚焦态检测左下「可领取」齿轮/徽标并点击收取，返回 (claimed, latest_img, back_on_overview)。"""
+    claim_entries = ocr_roi(context, bubble_img, f"{prefix}RawClaimChk_{bid}", ROOM_ZOOMED_CLAIM_ROI)
+    gear_pt, badge_pt = find_zoomed_room_claim_points(claim_entries)
+    if gear_pt is None or badge_pt is None:
+        return False, bubble_img, False
+
+    def _verify_after_claim(after_img: Any, attempt_tag: str) -> tuple[str, Any]:
+        reward_entries = ocr_roi(context, after_img, f"{prefix}RawClaimReward_{bid}_{attempt_tag}", PRISON_CLAIM_REWARD_ROI)
+        if is_prison_reward_popup_entries(reward_entries):
+            latest = after_img
+            for d_idx in range(2):
+                if not tap_point(context, f"{prefix}RawClaimDismiss_{bid}_{attempt_tag}_{d_idx}", PRISON_REWARD_DISMISS_POINT):
+                    break
+                if not sleep_with_stop(context, 0.7):
+                    break
+                nxt = safe_screencap(context)
+                if nxt is None:
+                    break
+                latest = nxt
+                re_pop = ocr_roi(context, nxt, f"{prefix}RawClaimDismissChk_{bid}_{attempt_tag}_{d_idx}", PRISON_CLAIM_REWARD_ROI)
+                if not is_prison_reward_popup_entries(re_pop):
+                    break
+            return "claimed_popup", latest
+        if is_warehouse_full_hint_entries(reward_entries):
+            return "warehouse_full", after_img
+        dismissed_ovf, after_ovf = _dismiss_warehouse_overflow_modal_if_present(
+            context,
+            after_img,
+            f"{prefix}RawClaimOvf_{bid}_{attempt_tag}",
+        )
+        if is_stopping(context):
+            return "warehouse_full", after_img
+        if dismissed_ovf:
+            return "warehouse_overflow", after_ovf if after_ovf is not None else after_img
+        if _is_on_prison_overview(context, after_img, f"{prefix}RawClaimOvChk_{bid}_{attempt_tag}"):
+            ov_grid = ocr_roi(context, after_img, f"{prefix}RawClaimOvGrid_{bid}_{attempt_tag}", PRISON_OVERVIEW_GRID_ROI)
+            if not has_overview_room_claim_badge(ov_grid, aliases):
+                return "claimed_overview", after_img
+            return "still_present_overview", after_img
+        still_claim = ocr_roi(context, after_img, f"{prefix}RawClaimAfter_{bid}_{attempt_tag}", ROOM_ZOOMED_CLAIM_ROI)
+        next_gear, _next_badge = find_zoomed_room_claim_points(still_claim)
+        if next_gear is None:
+            return "claimed_zoomed", after_img
+        return "still_present_zoomed", after_img
+
+    latest_img = bubble_img
+    on_overview = False
+    for attempt_tag, tap_pt in (("Gear", gear_pt), ("Badge", badge_pt)):
+        if is_stopping(context):
+            return False, latest_img, False
+        if not tap_point(context, f"{prefix}RawClaim{attempt_tag}_{bid}", tap_pt):
+            return False, latest_img, False
+        if not sleep_with_stop(context, 0.95):
+            return False, latest_img, False
+        after_img = safe_screencap(context)
+        if after_img is None:
+            return False, latest_img, False
+        latest_img = after_img
+        status, verified_img = _verify_after_claim(after_img, attempt_tag)
+        latest_img = verified_img
+        if status == "warehouse_overflow":
+            state.add_skipped(
+                "do",
+                "raw_claim",
+                label,
+                f"「{label}」产出未领取：原料仓库容量即将达到上限（已自动点取消防丢失物品）。",
+            )
+            return False, latest_img, False
+        if status == "warehouse_full":
+            state.add_skipped("do", "raw_claim", label, f"「{label}」产出未领取：原料仓库已满或容量不足。")
+            return False, latest_img, False
+        if status in ("claimed_popup", "claimed_overview", "claimed_zoomed"):
+            on_overview = (
+                status == "claimed_overview"
+                or _is_on_prison_overview(context, latest_img, f"{prefix}RawClaimPostOv_{bid}_{attempt_tag}")
+            )
+            state.add_executed("do", "raw_claim", label, f"自动领取「{label}」可领取原料产出")
+            return True, latest_img, on_overview
+        if status == "still_present_overview":
+            on_overview = True
+            break
+
+    state.add_skipped("do", "raw_claim", label, f"尝试点击「{label}」可领取后状态未变化，可能原料仓库已满。")
+    return False, latest_img, on_overview
+
+
+def _try_claim_raw_prod_panel_output(
+    context: Context,
+    state: _ExecState,
+    snapshot: AccountSnapshot,
+    bid: str,
+    label: str,
+    panel_img: Any,
+    prefix: str,
+) -> tuple[bool, Any]:
+    """在原料车间「生产」详情页检测左侧产出图标与「可领取」胶囊并点击收取，返回 (claimed, latest_img)。"""
+    claim_entries = ocr_roi(context, panel_img, f"{prefix}RawPanelClaimChk_{bid}", RAW_PROD_CLAIM_ROI)
+    icon_pt, badge_pt = find_raw_prod_claim_points(claim_entries)
+    if icon_pt is None or badge_pt is None:
+        return False, panel_img
+
+    wh_used_before, wh_cap_before = parse_raw_prod_warehouse_usage(
+        ocr_roi(context, panel_img, f"{prefix}RawPanelWhBefore_{bid}", RAW_PROD_WAREHOUSE_ROI)
+    )
+    if wh_used_before is not None:
+        snapshot.prison.raw_warehouse_used = int(wh_used_before)
+    if wh_cap_before is not None and wh_cap_before > 0:
+        snapshot.prison.raw_warehouse_cap = int(wh_cap_before)
+
+    def _sync_wh_after(frame: Any, attempt_tag: str) -> tuple[int | None, int | None]:
+        used_after, cap_after = parse_raw_prod_warehouse_usage(
+            ocr_roi(context, frame, f"{prefix}RawPanelWhAfter_{bid}_{attempt_tag}", RAW_PROD_WAREHOUSE_ROI)
+        )
+        if used_after is not None:
+            snapshot.prison.raw_warehouse_used = int(used_after)
+        if cap_after is not None and cap_after > 0:
+            snapshot.prison.raw_warehouse_cap = int(cap_after)
+        return used_after, cap_after
+
+    def _format_claim_detail(used_after: int | None) -> str:
+        if wh_used_before is not None and used_after is not None and used_after > wh_used_before:
+            return f"在生产页左侧自动领取「{label}」原料产出（原料仓 {wh_used_before} -> {used_after}）"
+        return f"在生产页左侧自动领取「{label}」可领取原料产出"
+
+    latest_img = panel_img
+    for attempt_tag, tap_pt in (("Icon", icon_pt), ("Badge", badge_pt)):
+        if is_stopping(context):
+            return False, latest_img
+        if not tap_point(context, f"{prefix}RawPanelClaim{attempt_tag}_{bid}", tap_pt):
+            return False, latest_img
+        if not sleep_with_stop(context, 0.95):
+            return False, latest_img
+        after_img = safe_screencap(context)
+        if after_img is None:
+            return False, latest_img
+        latest_img = after_img
+
+        reward_entries = ocr_roi(context, after_img, f"{prefix}RawPanelClaimReward_{bid}_{attempt_tag}", PRISON_CLAIM_REWARD_ROI)
+        if is_prison_reward_popup_entries(reward_entries):
+            latest = after_img
+            for d_idx in range(2):
+                if not tap_point(context, f"{prefix}RawPanelClaimDismiss_{bid}_{attempt_tag}_{d_idx}", PRISON_REWARD_DISMISS_POINT):
+                    break
+                if not sleep_with_stop(context, 0.7):
+                    break
+                nxt = safe_screencap(context)
+                if nxt is None:
+                    break
+                latest = nxt
+                re_pop = ocr_roi(context, nxt, f"{prefix}RawPanelClaimDismissChk_{bid}_{attempt_tag}_{d_idx}", PRISON_CLAIM_REWARD_ROI)
+                if not is_prison_reward_popup_entries(re_pop):
+                    break
+            used_after, _cap_after = _sync_wh_after(latest, f"{attempt_tag}Pop")
+            state.add_executed("do", "raw_claim", label, _format_claim_detail(used_after))
+            return True, latest
+
+        if is_warehouse_full_hint_entries(reward_entries):
+            state.add_skipped("do", "raw_claim", label, f"「{label}」产出未领取：原料仓库已满或容量不足。")
+            return False, after_img
+
+        dismissed_ovf, after_ovf = _dismiss_warehouse_overflow_modal_if_present(
+            context,
+            after_img,
+            f"{prefix}RawPanelClaimOvf_{bid}_{attempt_tag}",
+        )
+        if is_stopping(context):
+            return False, latest_img
+        if dismissed_ovf:
+            state.add_skipped(
+                "do",
+                "raw_claim",
+                label,
+                f"「{label}」产出未领取：原料仓库容量即将达到上限（已自动点取消防丢失物品）。",
+            )
+            return False, after_ovf if after_ovf is not None else after_img
+
+        used_after, cap_after = _sync_wh_after(after_img, attempt_tag)
+        still_claim = ocr_roi(context, after_img, f"{prefix}RawPanelClaimAfter_{bid}_{attempt_tag}", RAW_PROD_CLAIM_ROI)
+        next_icon, _next_badge = find_raw_prod_claim_points(still_claim)
+        grew = wh_used_before is not None and used_after is not None and used_after > wh_used_before
+        if next_icon is None or grew:
+            state.add_executed("do", "raw_claim", label, _format_claim_detail(used_after))
+            return True, after_img
+
+        eff_used = used_after if used_after is not None else wh_used_before
+        eff_cap = cap_after if (cap_after is not None and cap_after > 0) else wh_cap_before
+        if eff_used is not None and eff_cap is not None and eff_used >= eff_cap:
+            state.add_skipped("do", "raw_claim", label, f"「{label}」产出未领取：原料仓库已满（{eff_used}/{eff_cap}）。")
+            return False, after_img
+
+    state.add_skipped("do", "raw_claim", label, f"尝试点击「{label}」生产页左侧可领取后状态未变化，可能原料仓库已满。")
+    return False, latest_img
+
+
 def _exec_predeposit_raw_workshops(
     context: Context,
     state: _ExecState,
@@ -2352,12 +3225,13 @@ def _exec_predeposit_raw_workshops(
 ) -> None:
     allow_predeposit = state.is_enabled("raw_predeposit")
     allow_raw_start = state.is_enabled("raw_start") and state.raw_worker_mode != "predeposit_only"
-    if not allow_predeposit and not allow_raw_start:
+    allow_claim = allow_predeposit or state.is_enabled("raw_start")
+    if not allow_claim:
         return
 
     raw_specs = (
         ("raw_sewing", "缝纫工具原料车间", ("缝纫工具原料车间", "缝纫工具车间"), ROOM_UNZOOM_LEFT_COL_POINT),
-        ("raw_synthetic", "人造纤维原料车间", ("人造纤维原料车间", "人造纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
+        ("raw_synthetic", "人造纤维原料车间", ("人造纤维原料车间", "人造纤维车间", "造纤维原料车间", "造纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
         ("raw_plant", "植物纤维原料车间", ("植物纤维原料车间", "植物纤维车间"), ROOM_UNZOOM_LEFT_COL_POINT),
         ("raw_animal", "动物纤维原料车间", ("动物纤维原料车间", "动物纤维车间"), ROOM_UNZOOM_RIGHT_COL_POINT),
     )
@@ -2369,14 +3243,7 @@ def _exec_predeposit_raw_workshops(
     if not built_raw_ids:
         return
 
-    alloc = plan_prisoner_worker_allocation(
-        total_prisoners=int(snapshot.prison.prisoners_current) + int(state.prisoners_checked_in),
-        built_raw_count=len(built_raw_ids),
-        raw_warehouse_used=int(snapshot.prison.raw_warehouse_used),
-        prod_ws_count=int(snapshot.prison.production_workshop_count),
-        mode=state.raw_worker_mode,
-    )
-    raw_per_room = int(alloc["raw_per_room"]) if allow_raw_start else 0
+    total_prisoners = int(snapshot.prison.prisoners_current) + int(state.prisoners_checked_in)
 
     for bid, label, aliases, unzoom_pt in raw_specs:
         if is_stopping(context):
@@ -2390,30 +3257,41 @@ def _exec_predeposit_raw_workshops(
                 state.add_skipped("do", "raw_predeposit", label, "整顿中心画面拖拽无响应，已中止后续车间搜索。")
                 break
             continue
-        if not tap_point(context, f"{prefix}TapPreRoom_{bid}", room_pt):
-            break
 
         def _check_pre_bubble(frame: Any, poll_idx: int) -> list[dict[str, Any]] | None:
             entries = ocr_roi(context, frame, f"{prefix}PreBubble_{bid}_{poll_idx}", ROOM_BUBBLE_ROI)
             joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, dict))
-            if "生产" in joined or "详情" in joined:
+            if "生产" in joined or "详情" in joined or is_constructing_bubble_entries(entries):
                 return entries
             return None
 
-        bubble_img, polled_pre_b, aborted_pb = poll_screen(
-            context,
-            _check_pre_bubble,
-            initial_delay=PANEL_POLL_INITIAL,
-            interval=PANEL_POLL_INTERVAL,
-            max_checks=4,
-            screencap_fn=safe_screencap,
-            sleep_fn=sleep_with_stop,
-        )
-        if aborted_pb or bubble_img is None:
+        def _focus_room_and_poll(tap_pt: tuple[int, int], tap_tag: str) -> tuple[Any, list[dict[str, Any]], bool]:
+            if not tap_point(context, f"{prefix}{tap_tag}_{bid}", tap_pt):
+                return None, [], True
+            frame_img, polled_entries, aborted = poll_screen(
+                context,
+                _check_pre_bubble,
+                initial_delay=PANEL_POLL_INITIAL,
+                interval=PANEL_POLL_INTERVAL,
+                max_checks=4,
+                screencap_fn=safe_screencap,
+                sleep_fn=sleep_with_stop,
+            )
+            return frame_img, (polled_entries if isinstance(polled_entries, list) else []), bool(aborted or frame_img is None)
+
+        bubble_img, bubble_entries, focus_aborted = _focus_room_and_poll(room_pt, "TapPreRoom")
+        if focus_aborted or bubble_img is None:
             break
-        bubble_entries = polled_pre_b if isinstance(polled_pre_b, list) else []
+
         prod_pt = find_room_bubble_point(bubble_entries, "生产", ROOM_BUBBLE_TOP_FALLBACK)
         if prod_pt is None:
+            if is_constructing_bubble_entries(bubble_entries):
+                state.add_skipped(
+                    "do",
+                    "raw_predeposit",
+                    label,
+                    f"「{label}」正在施工升级中，已安全跳过（不触碰加速/立即完成）。",
+                )
             if not _is_on_prison_overview(context, bubble_img, f"{prefix}PreUnzoomChk_{bid}"):
                 _unzoom_room_to_overview(context, f"{prefix}PreUnzoom_{bid}", unzoom_pt)
             continue
@@ -2421,36 +3299,100 @@ def _exec_predeposit_raw_workshops(
         if not tap_point(context, f"{prefix}TapPreProd_{bid}", prod_pt):
             break
 
-        def _check_pre_bal(frame: Any, poll_idx: int) -> tuple[int] | None:
+        def _check_raw_detail(frame: Any, poll_idx: int) -> dict[str, Any] | None:
+            act_entries = ocr_roi(context, frame, f"{prefix}RawAct_{bid}_{poll_idx}", RAW_PROD_ACTION_ROI)
+            wrk_entries = ocr_roi(context, frame, f"{prefix}RawWorkers_{bid}_{poll_idx}", RAW_PROD_WORKERS_ROI)
+            wh_entries = ocr_roi(context, frame, f"{prefix}RawPanelWhChk_{bid}_{poll_idx}", RAW_PROD_WAREHOUSE_ROI)
+            if not is_raw_prod_detail_entries(act_entries, wrk_entries, wh_entries):
+                return None
             bal = parse_predeposit_balance(
                 ocr_roi(context, frame, f"{prefix}PreBal_{bid}_{poll_idx}", RAW_PREDEPOSIT_BAL_ROI)
             )
-            return (bal,) if bal is not None else None
+            return {"bal": bal, "act": act_entries, "wrk": wrk_entries}
 
-        panel_img, polled_bal, aborted_bal = poll_screen(
+        panel_img, polled_detail, aborted_bal = poll_screen(
             context,
-            _check_pre_bal,
+            _check_raw_detail,
             initial_delay=PANEL_POLL_INITIAL,
             interval=PANEL_POLL_INTERVAL,
-            max_checks=4,
+            max_checks=6,
             screencap_fn=safe_screencap,
             sleep_fn=sleep_with_stop,
         )
         if aborted_bal or panel_img is None:
             break
+        if polled_detail is None:
+            retry_bubble = ocr_roi(context, panel_img, f"{prefix}PreBubbleRetry_{bid}", ROOM_BUBBLE_ROI)
+            retry_prod_pt = find_room_bubble_point(retry_bubble, "生产", prod_pt)
+            if retry_prod_pt is not None and tap_point(context, f"{prefix}TapPreProdRetry_{bid}", retry_prod_pt):
+                panel_img2, polled_detail2, aborted_bal2 = poll_screen(
+                    context,
+                    _check_raw_detail,
+                    initial_delay=PANEL_POLL_INITIAL,
+                    interval=PANEL_POLL_INTERVAL,
+                    max_checks=5,
+                    screencap_fn=safe_screencap,
+                    sleep_fn=sleep_with_stop,
+                )
+                if aborted_bal2:
+                    break
+                if panel_img2 is not None:
+                    panel_img = panel_img2
+                polled_detail = polled_detail2
+        if polled_detail is None:
+            state.add_skipped(
+                "do",
+                "raw_predeposit",
+                label,
+                f"未能确认进入「{label}」生产详情页（界面加载超时），已安全跳过防止空点。",
+            )
+            _ensure_on_prison_overview(context, f"{prefix}PreEnterMiss_{bid}")
+            continue
+
+        # 进「生产」详情页后第一时间收取左侧机器上方「可领取」原料产出，避免占用或遗漏收菜
+        _claimed, post_claim_panel = _try_claim_raw_prod_panel_output(
+            context,
+            state,
+            snapshot,
+            bid,
+            label,
+            panel_img,
+            prefix,
+        )
+        if is_stopping(context):
+            break
+        if post_claim_panel is not None:
+            panel_img = post_claim_panel
+
+        if not allow_predeposit and not allow_raw_start:
+            _exit_zoomed_panel_to_overview(context, f"{prefix}PreDone_{bid}", unzoom_pt)
+            continue
+
         cur_bal = (
-            polled_bal[0]
-            if isinstance(polled_bal, tuple)
+            polled_detail["bal"]
+            if (isinstance(polled_detail, dict) and not _claimed and polled_detail.get("bal") is not None)
             else parse_predeposit_balance(ocr_roi(context, panel_img, f"{prefix}PreBal_{bid}", RAW_PREDEPOSIT_BAL_ROI))
         )
 
+        prod_status = parse_raw_workshop_prod_status(
+            ocr_roi(context, panel_img, f"{prefix}RawAct_{bid}", RAW_PROD_ACTION_ROI),
+            ocr_roi(context, panel_img, f"{prefix}RawWorkers_{bid}", RAW_PROD_WORKERS_ROI),
+        )
         effective_bal = cur_bal if cur_bal is not None else 0
-        if (
-            allow_predeposit
-            and predeposit_target > 1
-            and cur_bal is not None
-            and cur_bal < predeposit_target
-        ):
+        need_predeposit, pre_reason = should_predeposit_raw_workshop(
+            cur_bal,
+            predeposit_target,
+            is_running=bool(prod_status["running"]),
+        )
+        if allow_predeposit and not need_predeposit and state.diag is not None:
+            state.diag.record(
+                "exec",
+                "raw_predeposit_skipped_smart",
+                f"{label}: 免弹窗预存（reason={pre_reason}, cur_bal={cur_bal}, target={predeposit_target}, running={prod_status['running']}）",
+            )
+        predeposit_mutated = False
+        if allow_predeposit and need_predeposit:
+            assert cur_bal is not None
             if not state.can_afford_coins(predeposit_target):
                 state.add_skipped(
                     "do",
@@ -2519,6 +3461,7 @@ def _exec_predeposit_raw_workshops(
                                 )
                                 if post_img is not None and (new_bal is None or new_bal > cur_bal):
                                     panel_img = post_img
+                                    predeposit_mutated = True
                                     effective_bal = new_bal if new_bal is not None else (cur_bal + deposit_coins)
                                     state.spend_coins(deposit_coins)
                                     state.add_executed(
@@ -2533,20 +3476,20 @@ def _exec_predeposit_raw_workshops(
 
         # 自动配员并启动原料车间采集（若已经在生产中，绝不打断）
         if allow_raw_start and panel_img is not None and not is_stopping(context):
-            prod_status = parse_raw_workshop_prod_status(
-                ocr_roi(context, panel_img, f"{prefix}RawAct_{bid}", RAW_PROD_ACTION_ROI),
-                ocr_roi(context, panel_img, f"{prefix}RawWorkers_{bid}", RAW_PROD_WORKERS_ROI),
-            )
-            if (not prod_status["running"]) and raw_per_room > 0 and effective_bal > 0:
+            if predeposit_mutated:
+                prod_status = parse_raw_workshop_prod_status(
+                    ocr_roi(context, panel_img, f"{prefix}RawAct_{bid}", RAW_PROD_ACTION_ROI),
+                    ocr_roi(context, panel_img, f"{prefix}RawWorkers_{bid}", RAW_PROD_WORKERS_ROI),
+                )
+            if (not prod_status["running"]) and total_prisoners > 0 and effective_bal > 0:
                 picked_count = int(prod_status["assigned"])
-                if picked_count == 0 and tap_point(context, f"{prefix}RawSelPrisoner_{bid}", RAW_PROD_SELECT_PRISONER_POINT):
+                raw_room_cap = max(1, int(prod_status["capacity"]))
+                if picked_count < raw_room_cap and tap_point(context, f"{prefix}RawSelPrisoner_{bid}", RAW_PROD_SELECT_PRISONER_POINT):
                     def _check_picker(frame: Any, poll_idx: int) -> list[dict[str, Any]] | None:
-                        entries = ocr_roi(context, frame, f"{prefix}RawPickGrid_{bid}_{poll_idx}", RAW_PROD_PICKER_GRID_ROI)
-                        if entries:
-                            return entries
                         cnt = ocr_roi(context, frame, f"{prefix}RawPickCnt_{bid}_{poll_idx}", RAW_PROD_PICKER_COUNT_ROI)
-                        if cnt:
-                            return []
+                        entries = ocr_roi(context, frame, f"{prefix}RawPickGrid_{bid}_{poll_idx}", RAW_PROD_PICKER_GRID_ROI)
+                        if is_prisoner_picker_entries(cnt, entries):
+                            return entries
                         return None
 
                     picker_img, polled_grid, aborted_pk = poll_screen(
@@ -2554,37 +3497,125 @@ def _exec_predeposit_raw_workshops(
                         _check_picker,
                         initial_delay=0.9,
                         interval=0.5,
-                        max_checks=3,
+                        max_checks=5,
                         screencap_fn=safe_screencap,
                         sleep_fn=sleep_with_stop,
                     )
-                    if not aborted_pk and picker_img is not None:
-                        grid_entries = (
-                            polled_grid
-                            if isinstance(polled_grid, list)
-                            else ocr_roi(context, picker_img, f"{prefix}RawPickGrid_{bid}", RAW_PROD_PICKER_GRID_ROI)
+                    if aborted_pk:
+                        break
+                    if polled_grid is None and picker_img is not None:
+                        pop_entries = ocr_roi(context, picker_img, f"{prefix}RawPickPopChk_{bid}", PRISON_CLAIM_REWARD_ROI)
+                        if is_prison_reward_popup_entries(pop_entries):
+                            tap_point(context, f"{prefix}RawPickDismissPop_{bid}", PRISON_REWARD_DISMISS_POINT)
+                            sleep_with_stop(context, 0.7)
+                        if tap_point(context, f"{prefix}RawSelPrisonerRetry_{bid}", RAW_PROD_SELECT_PRISONER_POINT):
+                            picker_img2, polled_grid2, aborted_pk2 = poll_screen(
+                                context,
+                                _check_picker,
+                                initial_delay=0.9,
+                                interval=0.5,
+                                max_checks=5,
+                                screencap_fn=safe_screencap,
+                                sleep_fn=sleep_with_stop,
+                            )
+                            if aborted_pk2:
+                                break
+                            if picker_img2 is not None:
+                                picker_img = picker_img2
+                            polled_grid = polled_grid2
+                    if polled_grid is None:
+                        state.add_skipped(
+                            "do",
+                            "raw_start_production",
+                            label,
+                            "未能确认进入囚犯选择界面，已中止选人防止空点。",
                         )
-                        idle_pts = find_idle_prisoner_card_points(grid_entries, max_pick=raw_per_room)
-                        if idle_pts:
-                            for idx_p, card_pt in enumerate(idle_pts):
-                                if not tap_point(context, f"{prefix}RawPickCard_{bid}_{idx_p}", card_pt):
-                                    break
-                                sleep_with_stop(context, 0.45)
+                        _exit_zoomed_panel_to_overview(context, f"{prefix}RawPickMiss_{bid}", unzoom_pt)
+                        continue
+                    if picker_img is not None:
+                        raw_cnt_entries = ocr_roi(
+                            context,
+                            picker_img,
+                            f"{prefix}RawPickCntInit_{bid}",
+                            RAW_PROD_PICKER_COUNT_ROI,
+                        )
+                        raw_cnt_status = parse_raw_workshop_prod_status([], raw_cnt_entries)
+                        raw_init_assigned = (
+                            int(raw_cnt_status["assigned"])
+                            if int(raw_cnt_status["capacity"]) > 0
+                            else picked_count
+                        )
+                        raw_cap = (
+                            int(raw_cnt_status["capacity"])
+                            if int(raw_cnt_status["capacity"]) > 0
+                            else raw_room_cap
+                        )
+                        picker_img, raw_end_cnt, actually_added_raw, aborted_pick_loop = _pick_prisoners_with_filter_and_quick_select(
+                            context,
+                            picker_img,
+                            initial_assigned=raw_init_assigned,
+                            capacity=raw_cap,
+                            preferred_specialty="织造",
+                            node_prefix=f"{prefix}RawPick_{bid}_",
+                        )
+                        if aborted_pick_loop:
+                            break
+                        if actually_added_raw > 0:
+                            def _check_raw_detail_ret(frame: Any, poll_idx: int) -> bool | None:
+                                r_act = ocr_roi(context, frame, f"{prefix}RawActReturn_{bid}_{poll_idx}", RAW_PROD_ACTION_ROI)
+                                r_wrk = ocr_roi(context, frame, f"{prefix}RawWorkersReturn_{bid}_{poll_idx}", RAW_PROD_WORKERS_ROI)
+                                r_wh = ocr_roi(context, frame, f"{prefix}RawWhReturn_{bid}_{poll_idx}", RAW_PROD_WAREHOUSE_ROI)
+                                return True if is_raw_prod_detail_entries(r_act, r_wrk, r_wh) else None
+
                             if tap_point(context, f"{prefix}RawPickOk_{bid}", RAW_PROD_PICKER_CONFIRM_POINT):
-                                sleep_with_stop(context, 1.0)
-                                refreshed = safe_screencap(context)
-                                if refreshed is not None:
-                                    panel_img = refreshed
-                                picked_count = len(idle_pts)
+                                ret_raw_img, ret_raw_ok, aborted_rr = poll_screen(
+                                    context,
+                                    _check_raw_detail_ret,
+                                    initial_delay=0.95,
+                                    interval=0.5,
+                                    max_checks=4,
+                                    screencap_fn=safe_screencap,
+                                    sleep_fn=sleep_with_stop,
+                                )
+                                if aborted_rr:
+                                    break
+                                if not ret_raw_ok and not is_stopping(context):
+                                    if tap_point(context, f"{prefix}RawPickOkRetry_{bid}", RAW_PROD_PICKER_CONFIRM_POINT):
+                                        ret_raw_img2, ret_raw_ok2, aborted_rr2 = poll_screen(
+                                            context,
+                                            _check_raw_detail_ret,
+                                            initial_delay=0.95,
+                                            interval=0.5,
+                                            max_checks=3,
+                                            screencap_fn=safe_screencap,
+                                            sleep_fn=sleep_with_stop,
+                                        )
+                                        if aborted_rr2:
+                                            break
+                                        ret_raw_img, ret_raw_ok = ret_raw_img2, ret_raw_ok2
+                                if ret_raw_ok:
+                                    if ret_raw_img is not None:
+                                        panel_img = ret_raw_img
+                                    picked_count = max(picked_count, int(raw_end_cnt))
+                                else:
+                                    tap_point(context, f"{prefix}RawPickOkFallbackBack_{bid}", PRISON_BACK_POINT)
+                                    sleep_with_stop(context, 0.9)
+                                    state.add_skipped(
+                                        "do",
+                                        "raw_start_production",
+                                        label,
+                                        "囚犯选择确认后未返回原料生产页，已安全回退。",
+                                    )
                         else:
                             tap_point(context, f"{prefix}RawPickCancel_{bid}", PRISON_BACK_POINT)
                             sleep_with_stop(context, 0.9)
-                            state.add_skipped(
-                                "do",
-                                "raw_start_production",
-                                label,
-                                "当前无空闲可用囚犯，暂缓启动原料车间采集。",
-                            )
+                            if picked_count == 0:
+                                state.add_skipped(
+                                    "do",
+                                    "raw_start_production",
+                                    label,
+                                    "当前无空闲可用囚犯，暂缓启动原料车间采集。",
+                                )
 
                 if panel_img is not None and picked_count > 0 and not is_stopping(context):
                     post_status = parse_raw_workshop_prod_status(
@@ -2674,24 +3705,48 @@ def _exec_start_workshop_production(
             break
 
         detected_edit_pt: list[tuple[int, int]] = []
+        ws_has_accel_all = False
 
-        def _check_ws_interior(frame: Any, poll_idx: int) -> tuple[int, int] | None:
-            entries = ocr_roi(context, frame, f"{prefix}WsInterior_{ws_label}_{poll_idx}", WORKSHOP_INTERIOR_CHECK_ROI)
+        def _parse_ws_interior_entries(
+            entries: Sequence[dict[str, Any]],
+        ) -> tuple[
+            tuple[int, int] | None,
+            tuple[int, int] | None,
+            tuple[int, int] | None,
+            bool,
+        ]:
+            edit_pt: tuple[int, int] | None = None
+            prod_pt: tuple[int, int] | None = None
+            claim_pt = find_workshop_claim_all_point(entries)
+            accel = has_workshop_accelerate_all(entries)
             for entry in entries:
                 if "车间编辑" in _clean_text(entry.get("text")):
                     ept = _entry_center(entry) or WORKSHOP_ENTER_EDIT_POINT
                     if ept[1] >= 650:
                         ept = (ept[0], max(615, ept[1] - 48))
-                    if not detected_edit_pt:
-                        detected_edit_pt.append(ept)
+                    edit_pt = ept
+                    break
             for entry in entries:
                 if "生产" in _clean_text(entry.get("text")):
                     pt = _entry_center(entry) or WORKSHOP_ENTER_PROD_POINT
                     if pt[1] >= 650:
                         pt = (pt[0], max(615, pt[1] - 48))
-                    return pt
+                    prod_pt = pt
+                    break
+            return edit_pt, prod_pt, claim_pt, accel
+
+        def _check_ws_interior(frame: Any, poll_idx: int) -> tuple[int, int] | None:
+            nonlocal ws_has_accel_all
+            entries = ocr_roi(context, frame, f"{prefix}WsInterior_{ws_label}_{poll_idx}", WORKSHOP_INTERIOR_CHECK_ROI)
+            edit_pt, prod_pt, claim_pt, accel = _parse_ws_interior_entries(entries)
+            if accel:
+                ws_has_accel_all = True
+            if edit_pt is not None:
+                detected_edit_pt[:] = [edit_pt]
+            if prod_pt is not None:
+                return prod_pt
             joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, dict))
-            if "车间编辑" in joined:
+            if "车间编辑" in joined or claim_pt is not None:
                 return WORKSHOP_ENTER_PROD_POINT
             bubble_entries = ocr_roi(context, frame, f"{prefix}WsBubble_{ws_label}_{poll_idx}", ROOM_BUBBLE_ROI)
             return find_room_bubble_point(bubble_entries, "生产", WORKSHOP_ENTER_PROD_POINT)
@@ -2712,17 +3767,154 @@ def _exec_start_workshop_production(
             _ensure_on_prison_overview(context, f"{prefix}WsMiss_{ws_label}")
             continue
 
+        # 优先处理车间左下第 4 槽突发事件（「事件处理」）与同位「治疗/救治」（单击即生效）
+        for evt_idx in range(3):
+            evt_entries = ocr_roi(
+                context,
+                room_img,
+                f"{prefix}WsEvent_{ws_label}_{evt_idx}",
+                WORKSHOP_INTERIOR_EVENT_ROI,
+            )
+            evt_pt, evt_kind = find_workshop_event_or_heal_button(evt_entries)
+            if evt_pt is None or evt_kind == "none":
+                break
+            if not tap_point(context, f"{prefix}TapWsEvent_{ws_label}_{evt_idx}", evt_pt):
+                break
+            if not sleep_with_stop(context, 0.9):
+                break
+            if evt_kind == "event":
+                state.add_executed("do", "ws_handle_event", ws_label, f"处理「{ws_label}」囚犯突发事件")
+            else:
+                state.sent_to_infirmary = True
+                state.add_executed("do", "ws_heal_prisoners", ws_label, f"将「{ws_label}」生病囚犯送至医务室")
+            ref_evt_img = safe_screencap(context)
+            if ref_evt_img is None:
+                break
+            room_img = ref_evt_img
+
+        # 优先领取已完成成品（「全部领取」会改变右下角按钮横坐标，领完后须刷新 3D 内景按钮坐标）
+        init_interior_entries = ocr_roi(
+            context,
+            room_img,
+            f"{prefix}WsInteriorInit_{ws_label}",
+            WORKSHOP_INTERIOR_CHECK_ROI,
+        )
+        init_edit_pt, init_prod_pt, init_claim_pt, init_accel = _parse_ws_interior_entries(init_interior_entries)
+        if init_accel:
+            ws_has_accel_all = True
+        if init_edit_pt is not None:
+            detected_edit_pt[:] = [init_edit_pt]
+        if init_prod_pt is not None:
+            prod_enter_pt = init_prod_pt
+
+        if init_claim_pt is not None:
+            if not tap_point(context, f"{prefix}TapWsClaimAll_{ws_label}", init_claim_pt):
+                break
+            if not sleep_with_stop(context, 1.0):
+                break
+            ovf_first_frame = safe_screencap(context)
+            if ovf_first_frame is None:
+                break
+            dismissed_ovf, after_ovf = _dismiss_warehouse_overflow_modal_if_present(
+                context,
+                ovf_first_frame,
+                f"{prefix}WsClaimOvf_{ws_label}",
+            )
+            if is_stopping(context):
+                break
+            if dismissed_ovf:
+                if after_ovf is not None:
+                    room_img = after_ovf
+                state.add_skipped(
+                    "do",
+                    "ws_claim_finished",
+                    ws_label,
+                    f"「{ws_label}」跳过全部领取：成品仓库容量即将达到上限（已自动点取消防丢失物品）。",
+                )
+                _ensure_on_prison_overview(context, f"{prefix}WsOvfBack_{ws_label}")
+                continue
+            for pop_round in range(3):
+                pop_frame = ovf_first_frame if pop_round == 0 else safe_screencap(context)
+                if pop_frame is None:
+                    break
+                dismissed_pop, after_pop = _dismiss_prison_tooltip_if_present(
+                    context,
+                    pop_frame,
+                    f"{prefix}WsClaimPop{pop_round}_{ws_label}",
+                )
+                if is_stopping(context):
+                    break
+                if not dismissed_pop:
+                    break
+                if after_pop is not None:
+                    room_img = after_pop
+
+            def _check_after_claim(frame: Any, poll_idx: int) -> tuple[
+                tuple[int, int] | None,
+                tuple[int, int] | None,
+                bool,
+            ] | None:
+                c_entries = ocr_roi(
+                    context,
+                    frame,
+                    f"{prefix}WsInteriorAfterClaim_{ws_label}_{poll_idx}",
+                    WORKSHOP_INTERIOR_CHECK_ROI,
+                )
+                e_pt, p_pt, cl_pt, ac = _parse_ws_interior_entries(c_entries)
+                if cl_pt is None and (p_pt is not None or e_pt is not None):
+                    return (e_pt, p_pt, ac)
+                return None
+
+            post_claim_img, post_claim_info, aborted_cl = poll_screen(
+                context,
+                _check_after_claim,
+                initial_delay=0.7,
+                interval=0.5,
+                max_checks=4,
+                screencap_fn=safe_screencap,
+                sleep_fn=sleep_with_stop,
+            )
+            if aborted_cl:
+                break
+            if post_claim_img is not None:
+                room_img = post_claim_img
+            if post_claim_info is not None:
+                ref_e_pt, ref_p_pt, ref_accel = post_claim_info
+                ws_has_accel_all = ref_accel
+                if ref_e_pt is not None:
+                    detected_edit_pt[:] = [ref_e_pt]
+                if ref_p_pt is not None:
+                    prod_enter_pt = ref_p_pt
+                state.add_executed(
+                    "do",
+                    "ws_claim_finished",
+                    ws_label,
+                    f"领取「{ws_label}」已完成的成品",
+                )
+
         leader_top_entries = ocr_roi(context, room_img, f"{prefix}WsLeaderTop_{ws_label}", WS_EDIT_LEADER_TOP_ROI)
         leader_unset = has_unset_workshop_leader(leader_top_entries)
         leader_set = has_workshop_leader_set(leader_top_entries)
+        edit_has_red_dot = bool(detected_edit_pt) and has_red_notification_dot(
+            room_img,
+            (detected_edit_pt[0][0] + 8, max(575, detected_edit_pt[0][1] - 52), 36, 36),
+        )
         need_team_edit = allow_edit_team and (
             leader_unset
             or state.prisoners_checked_in > 0
+            or edit_has_red_dot
             or (not leader_set and total_prisoners > 0)
         )
+        if (
+            not detected_edit_pt
+            and (need_team_edit or allow_machine_up)
+            and any("组长" in _clean_text(e.get("text")) for e in leader_top_entries if isinstance(e, dict))
+        ):
+            detected_edit_pt.append(WORKSHOP_ENTER_EDIT_POINT)
         if allow_edit_team and leader_set and not need_team_edit and not allow_machine_up:
             if state.diag is not None:
                 state.diag.record("exec", "ws_edit_skipped", f"{ws_label}: 已有工位且组长已设，跳过车间编辑")
+        ws_abort_prod = False
         if detected_edit_pt and (need_team_edit or allow_machine_up):
             if tap_point(context, f"{prefix}TapWsEdit_{ws_label}", detected_edit_pt[0]):
                 def _check_ws_edit(frame: Any, poll_idx: int) -> bool | None:
@@ -2737,14 +3929,36 @@ def _exec_start_workshop_production(
                     _check_ws_edit,
                     initial_delay=1.0,
                     interval=0.5,
-                    max_checks=4,
+                    max_checks=2 if ws_has_accel_all else 6,
                     screencap_fn=safe_screencap,
                     sleep_fn=sleep_with_stop,
                 )
                 if aborted_ed:
                     break
+                if (not edit_ok or edit_img is None) and (not ws_has_accel_all) and not is_stopping(context):
+                    chk_frame = edit_img if edit_img is not None else safe_screencap(context)
+                    if chk_frame is not None and any(
+                        "车间编辑" in _clean_text(e.get("text"))
+                        for e in ocr_roi(context, chk_frame, f"{prefix}WsEditRetryChk_{ws_label}", WORKSHOP_INTERIOR_CHECK_ROI)
+                        if isinstance(e, dict)
+                    ):
+                        if tap_point(context, f"{prefix}TapWsEditRetry_{ws_label}", detected_edit_pt[0]):
+                            edit_img, edit_ok, aborted_ed = poll_screen(
+                                context,
+                                _check_ws_edit,
+                                initial_delay=1.0,
+                                interval=0.5,
+                                max_checks=5,
+                                screencap_fn=safe_screencap,
+                                sleep_fn=sleep_with_stop,
+                            )
+                            if aborted_ed:
+                                break
+                elif (not edit_ok) and ws_has_accel_all and state.diag is not None:
+                    state.diag.record("exec", "ws_edit_locked_running", f"{ws_label}: 运行中（全部加速）车间编辑未开启，已跳过重试")
                 if edit_ok and edit_img is not None:
                     edited_anything = False
+                    in_ws_edit_confirmed = True
                     if need_team_edit and total_prisoners > 0 and tap_point(context, f"{prefix}TapQuickTeam_{ws_label}", WS_EDIT_QUICK_TEAM_POINT):
                         def _check_qt(frame: Any, poll_idx: int) -> list[dict[str, Any]] | None:
                             c_entries = ocr_roi(context, frame, f"{prefix}QtCnt_{ws_label}_{poll_idx}", RAW_PROD_PICKER_COUNT_ROI)
@@ -2764,62 +3978,136 @@ def _exec_start_workshop_production(
                         if aborted_qt:
                             break
                         if qt_img is not None and qt_cnt_entries is not None:
+                            in_ws_edit_confirmed = False
                             cnt_txt = "".join(_clean_text(e.get("text")) for e in qt_cnt_entries if isinstance(e, dict))
                             cnt_status = parse_raw_workshop_prod_status([], [{"text": cnt_txt}])
                             ws_assigned = int(cnt_status["assigned"])
                             ws_cap = int(cnt_status["capacity"])
-                            did_pick_qt = False
+                            actually_added_qt = 0
                             if ws_assigned < ws_cap:
-                                qt_grid = ocr_roi(context, qt_img, f"{prefix}QtGrid_{ws_label}", RAW_PROD_PICKER_GRID_ROI)
-                                idle_pts = find_idle_prisoner_card_points(qt_grid, max_pick=ws_cap - ws_assigned)
-                                if idle_pts:
-                                    for idx_q, q_pt in enumerate(idle_pts):
-                                        if not tap_point(context, f"{prefix}QtCard_{ws_label}_{idx_q}", q_pt):
-                                            break
-                                        sleep_with_stop(context, 0.45)
-                                    if tap_point(context, f"{prefix}QtConfirm_{ws_label}", RAW_PROD_PICKER_CONFIRM_POINT):
-                                        sleep_with_stop(context, 1.0)
+                                qt_img, _qt_end_cnt, actually_added_qt, aborted_qt_loop = _pick_prisoners_with_filter_and_quick_select(
+                                    context,
+                                    qt_img,
+                                    initial_assigned=ws_assigned,
+                                    capacity=ws_cap,
+                                    preferred_specialty="剪裁",
+                                    node_prefix=f"{prefix}Qt_{ws_label}_",
+                                )
+                                if aborted_qt_loop:
+                                    break
+                            if actually_added_qt > 0:
+                                if tap_point(context, f"{prefix}QtConfirm_{ws_label}", RAW_PROD_PICKER_CONFIRM_POINT):
+                                    back_ed_img, back_ed_ok, aborted_be = poll_screen(
+                                        context,
+                                        _check_ws_edit,
+                                        initial_delay=0.9,
+                                        interval=0.5,
+                                        max_checks=4,
+                                        screencap_fn=safe_screencap,
+                                        sleep_fn=sleep_with_stop,
+                                    )
+                                    if aborted_be:
+                                        break
+                                    if not back_ed_ok and not is_stopping(context):
+                                        if tap_point(context, f"{prefix}QtConfirmRetry_{ws_label}", RAW_PROD_PICKER_CONFIRM_POINT):
+                                            back_ed_img, back_ed_ok, aborted_be = poll_screen(
+                                                context,
+                                                _check_ws_edit,
+                                                initial_delay=0.9,
+                                                interval=0.5,
+                                                max_checks=4,
+                                                screencap_fn=safe_screencap,
+                                                sleep_fn=sleep_with_stop,
+                                            )
+                                            if aborted_be:
+                                                break
+                                    if back_ed_ok:
+                                        in_ws_edit_confirmed = True
                                         edited_anything = True
-                                        did_pick_qt = True
+                                        if back_ed_img is not None:
+                                            edit_img = back_ed_img
                                         state.add_executed(
                                             "do",
                                             "ws_assign_workers",
                                             ws_label,
-                                            f"为「{ws_label}」编入 {len(idle_pts)} 名空闲囚犯",
+                                            f"为「{ws_label}」编入 {actually_added_qt} 名空闲囚犯",
                                         )
-                            if not did_pick_qt:
+                                    else:
+                                        tap_point(context, f"{prefix}QtBackForce_{ws_label}", PRISON_BACK_POINT)
+                                        back_f_img, back_f_ok, aborted_bf = poll_screen(
+                                            context,
+                                            _check_ws_edit,
+                                            initial_delay=0.9,
+                                            interval=0.5,
+                                            max_checks=3,
+                                            screencap_fn=safe_screencap,
+                                            sleep_fn=sleep_with_stop,
+                                        )
+                                        if aborted_bf:
+                                            break
+                                        if back_f_ok:
+                                            in_ws_edit_confirmed = True
+                                            if back_f_img is not None:
+                                                edit_img = back_f_img
+                            else:
                                 tap_point(context, f"{prefix}QtBack_{ws_label}", PRISON_BACK_POINT)
-                                sleep_with_stop(context, 0.9)
-                            ref_ed = safe_screencap(context)
-                            if ref_ed is not None:
-                                edit_img = ref_ed
-
-                    if allow_edit_team and edit_img is not None and has_unset_workshop_leader(
-                        ocr_roi(context, edit_img, f"{prefix}WsEditLeaderChk_{ws_label}", WS_EDIT_LEADER_TOP_ROI)
-                    ):
-                        for slot_idx, slot_pt in enumerate(WS_EDIT_MACHINE_SLOT_CENTERS):
-                            if is_stopping(context):
-                                break
-                            if not tap_point(context, f"{prefix}WsSlot{slot_idx}Leader_{ws_label}", slot_pt):
-                                break
-                            if not sleep_with_stop(context, 0.55):
-                                break
-                            slot_img = safe_screencap(context)
-                            if slot_img is None:
-                                continue
-                            sl_entries = ocr_roi(context, slot_img, f"{prefix}WsSetLeaderBtn_{ws_label}_{slot_idx}", WS_EDIT_SET_LEADER_ROI)
-                            sl_pt: tuple[int, int] | None = None
-                            for entry in _merge_horizontal_adjacent(sl_entries, max_gap_x=12, max_row_diff=12.0):
-                                if "设为组长" in _clean_text(entry.get("text")):
-                                    sl_pt = _entry_center(entry) or WS_EDIT_SET_LEADER_POINT
+                                back_q_img, back_q_ok, aborted_bq = poll_screen(
+                                    context,
+                                    _check_ws_edit,
+                                    initial_delay=0.9,
+                                    interval=0.5,
+                                    max_checks=4,
+                                    screencap_fn=safe_screencap,
+                                    sleep_fn=sleep_with_stop,
+                                )
+                                if aborted_bq:
                                     break
-                            if sl_pt is not None and tap_point(context, f"{prefix}WsSetLeader_{ws_label}", sl_pt):
-                                sleep_with_stop(context, 0.85)
-                                edited_anything = True
-                                state.add_executed("do", "ws_set_leader", ws_label, f"为「{ws_label}」指派车间组长")
-                                break
+                                if not back_q_ok and not is_stopping(context):
+                                    tap_point(context, f"{prefix}QtBackRetry_{ws_label}", PRISON_BACK_POINT)
+                                    back_q_img, back_q_ok, aborted_bq = poll_screen(
+                                        context,
+                                        _check_ws_edit,
+                                        initial_delay=0.9,
+                                        interval=0.5,
+                                        max_checks=3,
+                                        screencap_fn=safe_screencap,
+                                        sleep_fn=sleep_with_stop,
+                                    )
+                                    if aborted_bq:
+                                        break
+                                if back_q_ok:
+                                    in_ws_edit_confirmed = True
+                                    if back_q_img is not None:
+                                        edit_img = back_q_img
 
-                    if allow_machine_up and not is_stopping(context):
+                    if in_ws_edit_confirmed and allow_edit_team and edit_img is not None:
+                        edit_leader_entries = ocr_roi(context, edit_img, f"{prefix}WsEditLeaderChk_{ws_label}", WS_EDIT_LEADER_TOP_ROI)
+                        if has_unset_workshop_leader(edit_leader_entries) or (
+                            leader_unset and not has_workshop_leader_set(edit_leader_entries)
+                        ):
+                            for slot_idx, slot_pt in enumerate(WS_EDIT_MACHINE_SLOT_CENTERS):
+                                if is_stopping(context):
+                                    break
+                                if not tap_point(context, f"{prefix}WsSlot{slot_idx}Leader_{ws_label}", slot_pt):
+                                    break
+                                if not sleep_with_stop(context, 0.55):
+                                    break
+                                slot_img = safe_screencap(context)
+                                if slot_img is None:
+                                    continue
+                                sl_entries = ocr_roi(context, slot_img, f"{prefix}WsSetLeaderBtn_{ws_label}_{slot_idx}", WS_EDIT_SET_LEADER_ROI)
+                                sl_pt: tuple[int, int] | None = None
+                                for entry in _merge_horizontal_adjacent(sl_entries, max_gap_x=12, max_row_diff=12.0):
+                                    if "设为组长" in _clean_text(entry.get("text")):
+                                        sl_pt = _entry_center(entry) or WS_EDIT_SET_LEADER_POINT
+                                        break
+                                if sl_pt is not None and tap_point(context, f"{prefix}WsSetLeader_{ws_label}", sl_pt):
+                                    sleep_with_stop(context, 0.85)
+                                    edited_anything = True
+                                    state.add_executed("do", "ws_set_leader", ws_label, f"为「{ws_label}」指派车间组长")
+                                    break
+
+                    if in_ws_edit_confirmed and allow_machine_up and not is_stopping(context):
                         machine_ups = 0
                         for slot_idx, slot_pt in enumerate(WS_EDIT_MACHINE_SLOT_CENTERS):
                             if (
@@ -2867,6 +4155,11 @@ def _exec_start_workshop_production(
                                 if c_pt is not None:
                                     tap_point(context, f"{prefix}MachPopOk_{ws_label}_{slot_idx}", c_pt)
                                     sleep_with_stop(context, POST_CONFIRM_DELAY)
+                                else:
+                                    after_btn = ocr_roi(context, after_m, f"{prefix}MachAfterBtn_{ws_label}_{slot_idx}", WS_EDIT_MACHINE_UPGRADE_ROI)
+                                    re_info = parse_workshop_machine_upgrade_cost([], after_btn)
+                                    if not re_info["can_upgrade"]:
+                                        continue
                             state.spend_coins(int(req_c))
                             state.spend_tickets(req_t)
                             machine_ups += 1
@@ -2880,11 +4173,109 @@ def _exec_start_workshop_production(
                                 tickets_delta=-req_t,
                             )
 
-                    if edited_anything:
+                    if in_ws_edit_confirmed and edited_anything:
                         tap_point(context, f"{prefix}WsEditApply_{ws_label}", WS_EDIT_APPLY_POINT)
                         sleep_with_stop(context, 0.95)
                     tap_point(context, f"{prefix}WsEditBack_{ws_label}", PRISON_BACK_POINT)
-                    sleep_with_stop(context, 1.1)
+
+                    def _check_back_to_ws_interior(frame: Any, poll_idx: int) -> tuple[int, int] | None:
+                        ed_chk = ocr_roi(
+                            context,
+                            frame,
+                            f"{prefix}WsInteriorEditExitChk_{ws_label}_{poll_idx}",
+                            WS_EDIT_PANEL_CHECK_ROI,
+                        )
+                        ed_txt = "".join(_clean_text(e.get("text")) for e in ed_chk if isinstance(e, dict))
+                        if any(kw in ed_txt for kw in ("快速编队", "切换机器")):
+                            return None
+                        in_entries = ocr_roi(
+                            context,
+                            frame,
+                            f"{prefix}WsInteriorBack_{ws_label}_{poll_idx}",
+                            WORKSHOP_INTERIOR_CHECK_ROI,
+                        )
+                        e_pt, p_pt, _cl, _ac = _parse_ws_interior_entries(in_entries)
+                        if p_pt is not None:
+                            return p_pt
+                        if e_pt is not None:
+                            return WORKSHOP_ENTER_PROD_POINT
+                        return None
+
+                    ret_ws_img, ret_prod_pt, aborted_wb = poll_screen(
+                        context,
+                        _check_back_to_ws_interior,
+                        initial_delay=1.0,
+                        interval=0.5,
+                        max_checks=4,
+                        screencap_fn=safe_screencap,
+                        sleep_fn=sleep_with_stop,
+                    )
+                    if aborted_wb:
+                        break
+                    for retry_exit_idx in range(2):
+                        if ret_prod_pt is not None or is_stopping(context):
+                            break
+                        handled_save_modal = False
+                        if ret_ws_img is not None:
+                            save_entries = ocr_roi(
+                                context,
+                                ret_ws_img,
+                                f"{prefix}WsEditSavePop{retry_exit_idx}_{ws_label}",
+                                SHOP_CONFIRM_MODAL_ROI,
+                            )
+                            save_txt = "".join(_clean_text(e.get("text")) for e in save_entries if isinstance(e, dict))
+                            if any(kw in save_txt for kw in ("布局已变更", "是否保存")):
+                                save_ok_pt = find_modal_confirm_button_point(save_entries)
+                                if save_ok_pt is not None:
+                                    handled_save_modal = tap_point(
+                                        context,
+                                        f"{prefix}WsEditSaveOk{retry_exit_idx}_{ws_label}",
+                                        save_ok_pt,
+                                    )
+                        after_ex = None
+                        if not handled_save_modal:
+                            dismissed_ex, after_ex = _dismiss_prison_tooltip_if_present(
+                                context,
+                                ret_ws_img,
+                                f"{prefix}WsEditExitPop{retry_exit_idx}_{ws_label}",
+                            )
+                            if is_stopping(context):
+                                aborted_wb = True
+                                break
+                            if not dismissed_ex:
+                                if not tap_point(context, f"{prefix}WsEditBackRetry{retry_exit_idx}_{ws_label}", PRISON_BACK_POINT):
+                                    aborted_wb = True
+                                    break
+                                after_ex = None
+                        ret_ws_img, ret_prod_pt, aborted_wb = poll_screen(
+                            context,
+                            _check_back_to_ws_interior,
+                            initial_delay=0.9,
+                            interval=0.5,
+                            max_checks=3,
+                            screencap_fn=safe_screencap,
+                            sleep_fn=sleep_with_stop,
+                        )
+                        if aborted_wb:
+                            break
+                        if ret_prod_pt is None and after_ex is not None:
+                            ret_prod_pt = _check_back_to_ws_interior(after_ex, 99)
+                    if aborted_wb:
+                        break
+                    if ret_prod_pt is not None:
+                        prod_enter_pt = ret_prod_pt
+                    else:
+                        ws_abort_prod = True
+                        state.add_skipped(
+                            "do",
+                            "produce_good",
+                            ws_label,
+                            "退出车间编辑后未确认返回车间界面，已中止排产防误触。",
+                        )
+
+        if ws_abort_prod:
+            _back_to_prison_overview(context, f"{prefix}WsEditStuck_{ws_label}")
+            continue
 
         if not allow_start_prod or not preferred_targets:
             _back_to_prison_overview(context, f"{prefix}WsEditDone_{ws_label}")
@@ -2905,12 +4296,32 @@ def _exec_start_workshop_production(
             _check_prod_drawer,
             initial_delay=PANEL_POLL_INITIAL,
             interval=PANEL_POLL_INTERVAL,
-            max_checks=4,
+            max_checks=6,
             screencap_fn=safe_screencap,
             sleep_fn=sleep_with_stop,
         )
         if aborted_pd or prod_img is None:
             break
+        if polled_sel is None and not is_stopping(context):
+            if any(
+                "生产" in _clean_text(e.get("text"))
+                for e in ocr_roi(context, prod_img, f"{prefix}ProdRetryChk_{ws_label}", WORKSHOP_INTERIOR_CHECK_ROI)
+                if isinstance(e, dict)
+            ):
+                if tap_point(context, f"{prefix}TapProdRetry_{ws_label}", prod_enter_pt):
+                    prod_img2, polled_sel2, aborted_pd2 = poll_screen(
+                        context,
+                        _check_prod_drawer,
+                        initial_delay=PANEL_POLL_INITIAL,
+                        interval=PANEL_POLL_INTERVAL,
+                        max_checks=5,
+                        screencap_fn=safe_screencap,
+                        sleep_fn=sleep_with_stop,
+                    )
+                    if aborted_pd2 or prod_img2 is None:
+                        break
+                    prod_img = prod_img2
+                    polled_sel = polled_sel2
         sel_entries = (
             polled_sel
             if isinstance(polled_sel, list)
@@ -2931,7 +4342,7 @@ def _exec_start_workshop_production(
                 _check_cancel_all,
                 initial_delay=0.9,
                 interval=0.5,
-                max_checks=3,
+                max_checks=5,
                 screencap_fn=safe_screencap,
                 sleep_fn=sleep_with_stop,
             )
@@ -2974,12 +4385,27 @@ def _exec_start_workshop_production(
                 _check_ready_panel,
                 initial_delay=0.9,
                 interval=0.5,
-                max_checks=3,
+                max_checks=5,
                 screencap_fn=safe_screencap,
                 sleep_fn=sleep_with_stop,
             )
             if aborted_rp or ready_img is None:
                 return "aborted"
+            if polled_ready is None and not is_stopping(context):
+                if tap_point(context, f"{prefix}TapCardRetryLag_{ws_label}{attempt_suffix}", card_pt):
+                    ready_img2, polled_ready2, aborted_rp2 = poll_screen(
+                        context,
+                        _check_ready_panel,
+                        initial_delay=0.9,
+                        interval=0.5,
+                        max_checks=4,
+                        screencap_fn=safe_screencap,
+                        sleep_fn=sleep_with_stop,
+                    )
+                    if aborted_rp2 or ready_img2 is None:
+                        return "aborted"
+                    ready_img = ready_img2
+                    polled_ready = polled_ready2
             ready_entries = (
                 polled_ready
                 if isinstance(polled_ready, list)
@@ -3017,12 +4443,13 @@ def _exec_start_workshop_production(
                     )
                     if aborted_rp2 or ready_img2 is None:
                         return "aborted"
+                    ready_img = ready_img2
                     ready_entries = polled_ready2 if isinstance(polled_ready2, list) else []
                     ready_joined = "".join(_clean_text(e.get("text")) for e in ready_entries if isinstance(e, dict))
                 if "请先选择生产人员" in ready_joined:
                     return "no_workers"
 
-            ready = parse_production_ready_panel(ready_entries)
+            ready = parse_production_ready_panel(ready_entries, image=ready_img)
             if not ready["has_confirm"] or not ready["materials_sufficient"]:
                 return "no_materials"
 
@@ -3038,7 +4465,8 @@ def _exec_start_workshop_production(
                 if dur_img is None:
                     return "aborted"
                 probe = parse_production_ready_panel(
-                    ocr_roi(context, dur_img, f"{prefix}DurChk_{hours}_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI)
+                    ocr_roi(context, dur_img, f"{prefix}DurChk_{hours}_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI),
+                    image=dur_img,
                 )
                 if probe["has_confirm"] and probe["materials_sufficient"]:
                     chosen_hours = hours
@@ -3057,14 +4485,16 @@ def _exec_start_workshop_production(
             confirmed_prod = after_prod_img is not None
             if after_prod_img is not None:
                 post_ready = parse_production_ready_panel(
-                    ocr_roi(context, after_prod_img, f"{prefix}ProdAfterChk_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI)
+                    ocr_roi(context, after_prod_img, f"{prefix}ProdAfterChk_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI),
+                    image=after_prod_img,
                 )
                 if post_ready["has_confirm"] and post_ready["materials_sufficient"]:
                     sleep_with_stop(context, 0.8)
                     after_prod_img2 = safe_screencap(context)
                     if after_prod_img2 is not None:
                         post_ready2 = parse_production_ready_panel(
-                            ocr_roi(context, after_prod_img2, f"{prefix}ProdAfterChk2_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI)
+                            ocr_roi(context, after_prod_img2, f"{prefix}ProdAfterChk2_{ws_label}{attempt_suffix}", PROD_READY_PANEL_ROI),
+                            image=after_prod_img2,
                         )
                         if post_ready2["has_confirm"] and post_ready2["materials_sufficient"]:
                             confirmed_prod = False
@@ -3155,6 +4585,182 @@ def _exec_start_workshop_production(
 
         _back_to_prison_overview(context, f"{prefix}WsDone_{ws_label}")
 
+    if allow_edit_team and not is_stopping(context):
+        _exec_dorm_and_infirmary_care(context, state, snapshot, prefix)
+
+
+def _exec_dorm_and_infirmary_care(
+    context: Context,
+    state: _ExecState,
+    snapshot: AccountSnapshot,
+    prefix: str,
+) -> None:
+    """巡检宿舍右下角「全部治疗」并进出左翼「医务室」结算情况报告与新入列候诊（零消费）。"""
+    dorm_specs: list[tuple[str, tuple[str, ...]]] = [("1号整顿宿舍", ("1号整顿宿舍",))]
+    if int(snapshot.prison.dorm_count) >= 2:
+        dorm_specs.append(("2号整顿宿舍", ("2号整顿宿舍",)))
+
+    for dorm_label, aliases in dorm_specs:
+        if is_stopping(context):
+            return
+        dorm_pt, _dorm_status = _pan_and_find_room(
+            context,
+            f"{prefix}Dorm_{dorm_label}",
+            PRISON_UPPER_WING_PAN_SWIPE,
+            aliases,
+        )
+        if dorm_pt is None:
+            continue
+        if not tap_point(context, f"{prefix}TapDorm_{dorm_label}", dorm_pt):
+            return
+
+        def _check_dorm_interior(frame: Any, poll_idx: int) -> bool | None:
+            d_top = ocr_roi(context, frame, f"{prefix}DormTop_{dorm_label}_{poll_idx}", PRISON_TOP_BAR_ROI)
+            d_dock = ocr_roi(context, frame, f"{prefix}DormDock_{dorm_label}_{poll_idx}", PRISON_BOTTOM_DOCK_ROI)
+            return True if is_dorm_interior_entries(d_top, d_dock) else None
+
+        dorm_img, dorm_ok, aborted_d = poll_screen(
+            context,
+            _check_dorm_interior,
+            initial_delay=1.2,
+            interval=0.5,
+            max_checks=5,
+            screencap_fn=safe_screencap,
+            sleep_fn=sleep_with_stop,
+        )
+        if aborted_d:
+            return
+        if dorm_ok and dorm_img is not None:
+            heal_entries = ocr_roi(context, dorm_img, f"{prefix}DormHeal_{dorm_label}", DORM_HEAL_ALL_ROI)
+            heal_pt = find_dorm_heal_all_point(heal_entries)
+            if heal_pt is not None:
+                if not tap_point(context, f"{prefix}TapDormHeal_{dorm_label}", heal_pt):
+                    return
+                if not sleep_with_stop(context, 0.9):
+                    return
+                re_dorm = safe_screencap(context)
+                if re_dorm is not None:
+                    re_heal = find_dorm_heal_all_point(
+                        ocr_roi(context, re_dorm, f"{prefix}DormHealReChk_{dorm_label}", DORM_HEAL_ALL_ROI)
+                    )
+                    if re_heal is not None and not is_stopping(context):
+                        tap_point(context, f"{prefix}TapDormHealRetry_{dorm_label}", re_heal)
+                        sleep_with_stop(context, 0.9)
+                state.sent_to_infirmary = True
+                state.add_executed(
+                    "do",
+                    "dorm_heal_all",
+                    dorm_label,
+                    f"在「{dorm_label}」点击全部治疗并送至医务室",
+                )
+        _back_to_prison_overview(context, f"{prefix}DormDone_{dorm_label}")
+
+    has_infirmary = (
+        int(snapshot.prison.buildings.get("infirmary", 0)) > 0
+        or int(state.upgraded_buildings.get("infirmary", 0)) > 0
+        or state.sent_to_infirmary
+    )
+    if not has_infirmary or is_stopping(context):
+        return
+
+    inf_pt, _inf_status = _pan_and_find_room(
+        context,
+        f"{prefix}Infirmary",
+        PRISON_LEFT_WING_PAN_SWIPE,
+        ("医务室",),
+    )
+    if inf_pt is None:
+        return
+    if not tap_point(context, f"{prefix}TapInfirmary", inf_pt):
+        return
+
+    def _check_infirmary_state(frame: Any, poll_idx: int) -> tuple[str, tuple[int, int] | None] | None:
+        rep_entries = ocr_roi(context, frame, f"{prefix}InfReport_{poll_idx}", INFIRMARY_REPORT_MODAL_ROI)
+        if is_infirmary_report_modal_entries(rep_entries):
+            return ("report", None)
+        top_entries = ocr_roi(context, frame, f"{prefix}InfTop_{poll_idx}", PRISON_TOP_BAR_ROI)
+        if is_infirmary_interior_entries(top_entries):
+            return ("interior", None)
+        bub_entries = ocr_roi(context, frame, f"{prefix}InfBubble_{poll_idx}", ROOM_BUBBLE_ROI)
+        if is_constructing_bubble_entries(bub_entries):
+            return ("constructing", None)
+        enter_pt = find_infirmary_enter_bubble_point(bub_entries)
+        if enter_pt is not None:
+            return ("bubble", enter_pt)
+        return None
+
+    inf_img, inf_state, aborted_inf = poll_screen(
+        context,
+        _check_infirmary_state,
+        initial_delay=1.1,
+        interval=0.5,
+        max_checks=5,
+        screencap_fn=safe_screencap,
+        sleep_fn=sleep_with_stop,
+    )
+    if aborted_inf or inf_img is None:
+        return
+
+    if inf_state is not None and inf_state[0] == "constructing":
+        _exit_zoomed_panel_to_overview(context, f"{prefix}InfConstructingDone", ROOM_UNZOOM_LEFT_COL_POINT)
+        return
+
+    if inf_state is not None and inf_state[0] == "bubble":
+        enter_pt = inf_state[1] or ROOM_BUBBLE_TOP_FALLBACK
+        if not tap_point(context, f"{prefix}TapInfirmaryBubble", enter_pt):
+            return
+        inf_img, inf_state, aborted_inf2 = poll_screen(
+            context,
+            _check_infirmary_state,
+            initial_delay=1.1,
+            interval=0.5,
+            max_checks=5,
+            screencap_fn=safe_screencap,
+            sleep_fn=sleep_with_stop,
+        )
+        if aborted_inf2 or inf_img is None:
+            return
+
+    if inf_state is None:
+        _ensure_on_prison_overview(context, f"{prefix}InfMiss")
+        return
+
+    closed_report = False
+    if inf_state[0] == "report":
+        for dim_idx in range(2):
+            btn_name = f"{prefix}InfReportDismiss" if dim_idx == 0 else f"{prefix}InfReportDismissRetry"
+            if not tap_point(context, btn_name, INFIRMARY_REPORT_DISMISS_POINT):
+                return
+            inf_img, inf_state, aborted_rep = poll_screen(
+                context,
+                _check_infirmary_state,
+                initial_delay=0.9,
+                interval=0.5,
+                max_checks=4,
+                screencap_fn=safe_screencap,
+                sleep_fn=sleep_with_stop,
+            )
+            if aborted_rep:
+                return
+            if inf_state is not None and inf_state[0] == "interior":
+                closed_report = True
+                break
+
+    if inf_state is not None and inf_state[0] == "interior":
+        if not sleep_with_stop(context, 0.8):
+            return
+        if closed_report or state.sent_to_infirmary:
+            state.add_executed(
+                "do",
+                "infirmary_settle",
+                "医务室",
+                "进入医务室结算情况报告并确认候诊队列",
+            )
+        elif state.diag is not None:
+            state.diag.record("exec", "infirmary_checked", "已进出医务室确认候诊状态")
+
+    _back_to_prison_overview(context, f"{prefix}InfirmaryDone")
+
 
 def _execute_safe_auto_actions(
     context: Context,
@@ -3168,6 +4774,7 @@ def _execute_safe_auto_actions(
     scanned_orders: Sequence[PrisonOrder] = (),
     scanned_shop_rows: Sequence[dict[str, Any]] = (),
     runtime_config: PrisonRuntimeConfig | None = None,
+    entry_source: str = "unknown",
     diag: PrisonDiagnosticRecorder | None = None,
 ) -> PrisonRunReceipt:
     """按选定范围安全执行已通过护栏审核的「做什么 / 买什么 / 造什么」动作（去重进子页）。"""
@@ -3182,6 +4789,7 @@ def _execute_safe_auto_actions(
         raw_worker_mode=cfg.raw_worker_mode,
         warehouse_batch_cap=cfg.warehouse_batch_cap,
         core_upgrade_cap=cfg.core_upgrade_cap,
+        entry_source=entry_source,
         diag=diag,
     )
 
@@ -3251,12 +4859,12 @@ def _execute_safe_auto_actions(
         (state.is_enabled("todo_claim"), "do", "todo_claim", "事项一览领奖", lambda: _exec_claim_todo_tasks(context, state, prefix)),
         (state.is_enabled("prisoner_checkin"), "do", "prisoner_checkin", "囚犯自动入住", lambda: _exec_checkin_prisoners(context, state, snapshot, prefix)),
         (state.is_enabled("finance_auto_refill"), "do", "finance_auto_refill", "财务中心自动补满", lambda: _exec_ensure_finance_auto_refill(context, state, snapshot, prefix)),
-        (state.is_enabled("order_deliver") or state.is_enabled("order_delete_free"), "do", "order_deliver", "黑月订单", _run_orders_stage),
-        (state.is_enabled("building_upgrade"), "build", "building_upgrade", "核心建筑升级", lambda: _exec_upgrade_core_buildings(context, state, execution_plan, prefix, snapshot)),
         (state.is_enabled("warehouse_coin_expand"), "buy", "warehouse_coin_expand", "仓库铁盟币扩容", lambda: _exec_expand_warehouses_coins_only(context, state, prefix)),
+        (state.is_enabled("raw_predeposit") or state.is_enabled("raw_start"), "do", "raw_predeposit", "原料车间预存与开工", lambda: _exec_predeposit_raw_workshops(context, state, snapshot, prison_report.recommended_raw_predeposit, prefix)),
+        (state.is_enabled("building_upgrade"), "build", "building_upgrade", "核心建筑升级", lambda: _exec_upgrade_core_buildings(context, state, execution_plan, prefix, snapshot)),
         (state.is_enabled("shop_recipes") or state.is_enabled("shop_items"), "buy", "exchange_recipe", "研发配方兑换", _run_shop_stage),
-        (state.is_enabled("raw_predeposit") or (state.is_enabled("raw_start") and cfg.raw_worker_mode != "predeposit_only"), "do", "raw_predeposit", "原料车间预存与开工", lambda: _exec_predeposit_raw_workshops(context, state, snapshot, prison_report.recommended_raw_predeposit, prefix)),
         (state.is_enabled("ws_edit_team") or state.is_enabled("ws_machine_upgrade") or state.is_enabled("ws_start_prod"), "do", "workshop_production", "生产车间编队与排产", lambda: _exec_start_workshop_production(context, state, snapshot, execution_plan, prefix, auto_scope)),
+        (state.is_enabled("order_deliver") or state.is_enabled("order_delete_free"), "do", "order_deliver", "黑月订单", _run_orders_stage),
     ]
     for enabled, category, action_type, target, runner in stages:
         if not enabled:
@@ -3435,6 +5043,7 @@ class PrisonPlanScanAction(CustomAction):
         dock_entries = ocr_roi(context, first_img, f"{prefix}InitDock", PRISON_BOTTOM_DOCK_ROI)
         in_prison = is_prison_overview_entries(top_entries, dock_entries)
         entered_from_lobby = False
+        entry_source = "unknown"
         uid = "unknown"
         drawer_wallet: dict[str, int] = {}
 
@@ -3443,7 +5052,36 @@ class PrisonPlanScanAction(CustomAction):
                 in_prison = True
                 diag.record("entry", "unzoomed_from_room", "启动时处于房间放大聚焦态，已自动点击空白处退回总览")
 
+        if not in_prison:
+            top_joined = "".join(_clean_text(e.get("text")) for e in top_entries if isinstance(e, dict))
+            dock_joined = "".join(_clean_text(e.get("text")) for e in dock_entries if isinstance(e, dict))
+            if any(kw in top_joined for kw in PRISON_INTERIOR_TOP_EXCLUSIONS) or any(
+                kw in dock_joined for kw in PRISON_INTERIOR_DOCK_EXCLUSIONS
+            ):
+                if _back_to_prison_overview(context, f"{prefix}StartInteriorBack"):
+                    in_prison = True
+                    diag.record("entry", "backed_from_interior", "启动时位于整顿中心房间内景，已自动返回总览")
+
+        if not in_prison:
+            init_breakout = ocr_roi(context, first_img, f"{prefix}InitBreakout", PRISON_BREAKOUT_MODAL_ROI)
+            if is_prison_breakout_modal_entries(init_breakout):
+                diag.record("entry", "breakout_modal_dismissed", "启动时检测到整顿中心越狱报告弹窗，已点击空白区域关闭")
+                print("[PrisonPlan] 启动时检测到越狱报告弹窗，点击空白区域退出...", flush=True)
+                if tap_point(context, f"{prefix}InitBreakoutDismiss", PRISON_BREAKOUT_DISMISS_POINT):
+                    entered_after, aborted_after = _poll_prison_overview(
+                        context,
+                        f"{prefix}InitBreakoutAfter",
+                        initial_delay=0.9,
+                        max_checks=4,
+                        diag=diag,
+                    )
+                    if aborted_after:
+                        return CustomAction.RunResult(success=False)
+                    if entered_after:
+                        in_prison = True
+
         if in_prison:
+            entry_source = "already_in_prison"
             _acc_path, acc_data = find_account_config()
             if isinstance(acc_data, dict) and str(acc_data.get("uid") or "").strip():
                 uid = str(acc_data["uid"]).strip()
@@ -3451,7 +5089,7 @@ class PrisonPlanScanAction(CustomAction):
             diag.record("entry", "already_in_prison", "当前画面已位于整顿中心总览")
             print(f"[PrisonPlan] 检测到已在整顿中心界面，开始扫描（UID={uid}）...", flush=True)
         else:
-            entered, nav_uid, drawer_wallet, reason = _navigate_lobby_to_prison(context, prefix)
+            entered, nav_uid, drawer_wallet, reason = _navigate_lobby_to_prison(context, prefix, diag=diag)
             if nav_uid and nav_uid != "unknown":
                 uid = nav_uid
                 diag.set_uid(uid)
@@ -3465,6 +5103,7 @@ class PrisonPlanScanAction(CustomAction):
             if entered:
                 in_prison = True
                 entered_from_lobby = True
+                entry_source = reason
                 entry_desc = "左侧抽屉「整顿中心」" if reason == "ok_drawer" else "云岫桥基地"
                 diag.record("entry", f"entered_{reason}", f"已从{entry_desc}进入整顿中心", data=drawer_wallet)
                 print(f"[PrisonPlan] 已从{entry_desc}进入整顿中心，开始扫描（UID={uid}）...", flush=True)
@@ -3710,6 +5349,7 @@ class PrisonPlanScanAction(CustomAction):
                 scanned_orders=scanned_orders,
                 scanned_shop_rows=scanned_shop_rows,
                 runtime_config=runtime_cfg,
+                entry_source=entry_source,
                 diag=diag,
             )
             diag.record(

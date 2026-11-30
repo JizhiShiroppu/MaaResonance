@@ -803,7 +803,7 @@ def build_semi_auto_guidance(
 
         farm_tips = [t for t in prison_report.prisoner_farming_recommendations if not str(t).startswith("当前在监")]
         steps: list[str] = [
-            "狱内「办理入住」、原料/生产车间配员与设组长已由脚本自动接管，无需回整顿中心手工调整。",
+            "狱内「办理入住」（仅物理停靠云岫桥基地时可提交）、原料/生产车间配员与设组长已由脚本自动接管，无需回整顿中心手工调整。",
         ]
         if farm_tips:
             steps.append(f"若要加快扩编，请在整顿中心外使用澄明度/扫荡刷本抓囚：{'；'.join(farm_tips[:2])}。")
@@ -823,6 +823,27 @@ def build_semi_auto_guidance(
                 steps=steps,
             )
         )
+
+    # 1b. 若本次运行检测到异地抽屉无法提交囚犯入住，追加停靠云岫桥基地提示
+    if run_receipt is not None:
+        remote_checkin_skips = [
+            o
+            for o in skipped
+            if o.action_type == "prisoner_checkin"
+            and any(kw in o.detail for kw in ("异地", "物理停靠", "云岫桥"))
+        ]
+        if remote_checkin_skips:
+            guides.append(
+                SemiAutoGuideItem(
+                    priority="recommended",
+                    category="prisoners",
+                    title="需物理停靠「云岫桥基地」办理囚犯入住",
+                    why_manual=remote_checkin_skips[0].detail,
+                    steps=[
+                        "将列车开回并停靠「云岫桥基地」后重跑一次整顿中心全自动，或从云岫桥进整顿中心点顶栏名册「办理囚犯入住 -> 全部 -> 确认办理」。",
+                    ],
+                )
+            )
 
     # 2. 整顿 LV9+「转运中心」一次性绑定城市锚点
     transfer_unlock = int(thresholds.get("transfer_center_unlock_level") or 9)

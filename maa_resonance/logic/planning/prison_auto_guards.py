@@ -8,7 +8,9 @@ import numpy as np
 
 from maa_resonance.logic.planning.catalogs import load_prison_strategy_catalog
 from maa_resonance.logic.planning.prison_scanner import (
+    LOCKED_HINTS,
     ORDER_UI_STOPWORDS,
+    REQUIREMENT_LABEL_HINTS,
     _clean_text,
     _entry_box,
     _entry_center,
@@ -47,7 +49,14 @@ WAREHOUSE_MODAL_COIN_TAB_POINT: tuple[int, int] = (503, 443)
 WAREHOUSE_MODAL_COIN_PATCH_ROI: tuple[int, int, int, int] = (372, 436, 40, 16)
 WAREHOUSE_MODAL_HUASHI_PATCH_ROI: tuple[int, int, int, int] = (870, 436, 40, 16)
 WAREHOUSE_MODAL_TABS_ROI: tuple[int, int, int, int] = (350, 415, 590, 130)
+WAREHOUSE_MODAL_MIN_POINT: tuple[int, int] = (386, 378)
+WAREHOUSE_MODAL_MINUS1_POINT: tuple[int, int] = (452, 378)
 WAREHOUSE_MODAL_PLUS1_POINT: tuple[int, int] = (828, 381)
+WAREHOUSE_MODAL_MAX_POINT: tuple[int, int] = (892, 378)
+WAREHOUSE_MODAL_QTY_ROI: tuple[int, int, int, int] = (555, 342, 170, 42)
+WAREHOUSE_MODAL_SLIDER_X_MIN: int = 507
+WAREHOUSE_MODAL_SLIDER_X_MAX: int = 773
+WAREHOUSE_MODAL_SLIDER_Y: int = 391
 WAREHOUSE_MODAL_CANCEL_POINT: tuple[int, int] = (324, 591)
 WAREHOUSE_MODAL_CONFIRM_POINT: tuple[int, int] = (958, 588)
 
@@ -70,6 +79,11 @@ ROOM_BUBBLE_BOTTOM_FALLBACK: tuple[int, int] = (792, 382)
 POWER_BUBBLE_BUILD_FALLBACK: tuple[int, int] = (793, 349)
 ROOM_UNZOOM_LEFT_COL_POINT: tuple[int, int] = (640, 200)
 ROOM_UNZOOM_RIGHT_COL_POINT: tuple[int, int] = (1050, 360)
+ROOM_ZOOMED_CLAIM_ROI: tuple[int, int, int, int] = (80, 270, 240, 170)
+PRISON_CLAIM_REWARD_ROI: tuple[int, int, int, int] = (340, 100, 600, 260)
+PRISON_WAREHOUSE_OVERFLOW_MODAL_ROI: tuple[int, int, int, int] = (240, 290, 800, 260)
+PRISON_WAREHOUSE_OVERFLOW_CANCEL_POINT: tuple[int, int] = (322, 502)
+PRISON_WAREHOUSE_OVERFLOW_CONFIRM_POINT: tuple[int, int] = (958, 502)
 POWER_TAB_ROOM_UPGRADE_PATCH_ROI: tuple[int, int, int, int] = (805, 24, 40, 14)
 POWER_TAB_MOTOR_PATCH_ROI: tuple[int, int, int, int] = (1180, 24, 40, 14)
 POWER_TABS_OCR_ROI: tuple[int, int, int, int] = (770, 10, 480, 62)
@@ -78,6 +92,8 @@ ROOM_BUILD_BUTTON_ROI: tuple[int, int, int, int] = (880, 570, 280, 85)
 ROOM_BUILD_CONFIRM_POINT: tuple[int, int] = (1020, 612)
 
 # 原料车间预存铁盟币弹窗（x=88 起排除左侧黄色金币图标防误拼首位 "1"）
+RAW_PROD_CLAIM_ROI: tuple[int, int, int, int] = (150, 200, 240, 210)
+RAW_PROD_WAREHOUSE_ROI: tuple[int, int, int, int] = (740, 10, 320, 65)
 RAW_PREDEPOSIT_BAL_ROI: tuple[int, int, int, int] = (88, 405, 232, 65)
 RAW_PREDEPOSIT_BTN_POINT: tuple[int, int] = (398, 438)
 RAW_PREDEPOSIT_SLIDER_X_MIN: int = 506
@@ -91,11 +107,19 @@ RAW_PREDEPOSIT_CONFIRM_POINT: tuple[int, int] = (957, 536)
 WORKSHOP_1_FALLBACK: tuple[int, int] = (950, 260)
 WORKSHOP_2_FALLBACK: tuple[int, int] = (950, 150)
 WORKSHOP_ENTER_PROD_POINT: tuple[int, int] = (1227, 634)
-WORKSHOP_INTERIOR_CHECK_ROI: tuple[int, int, int, int] = (1060, 585, 215, 115)
+WORKSHOP_INTERIOR_CHECK_ROI: tuple[int, int, int, int] = (960, 585, 315, 115)
+WORKSHOP_INTERIOR_EVENT_ROI: tuple[int, int, int, int] = (285, 585, 165, 120)
+WORKSHOP_INTERIOR_EVENT_FALLBACK: tuple[int, int] = (347, 635)
+DORM_HEAL_ALL_ROI: tuple[int, int, int, int] = (1020, 615, 250, 90)
+DORM_HEAL_ALL_FALLBACK: tuple[int, int] = (1148, 656)
+PRISON_LEFT_WING_PAN_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((360, 360), (960, 360))
+INFIRMARY_REPORT_MODAL_ROI: tuple[int, int, int, int] = (320, 60, 640, 600)
+INFIRMARY_REPORT_DISMISS_POINT: tuple[int, int] = (120, 360)
 PROD_SELECT_ALL_ROI: tuple[int, int, int, int] = (1090, 465, 180, 125)
 PROD_RECIPE_CARDS_ROI: tuple[int, int, int, int] = (10, 575, 760, 145)
 PROD_CARDS_SCROLL_LEFT_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((660, 635), (180, 635))
 PROD_READY_PANEL_ROI: tuple[int, int, int, int] = (775, 515, 495, 200)
+PROD_READY_MAT_ROW_ROI: tuple[int, int, int, int] = (785, 616, 275, 24)
 PROD_DUR_2H_POINT: tuple[int, int] = (834, 673)
 PROD_DUR_4H_POINT: tuple[int, int] = (932, 673)
 PROD_DUR_8H_POINT: tuple[int, int] = (1030, 673)
@@ -106,6 +130,11 @@ PRISON_TODO_BTN_ROI: tuple[int, int, int, int] = (1075, 100, 200, 80)
 PRISON_TODO_BTN_POINT: tuple[int, int, int] = (1180, 138)
 PRISON_TODO_CLAIM_ROI: tuple[int, int, int, int] = (1110, 40, 165, 660)
 PRISON_REWARD_DISMISS_POINT: tuple[int, int] = (640, 650)
+PRISON_TOP_LEVEL_BADGE_POINT: tuple[int, int] = (455, 28)
+PRISON_TOP_LEVEL_RED_DOT_ROI: tuple[int, int, int, int] = (466, 8, 28, 28)
+PRISON_LEVEL_MODAL_HEADER_ROI: tuple[int, int, int, int] = (700, 35, 340, 55)
+PRISON_LEVEL_MODAL_CLAIM_ROI: tuple[int, int, int, int] = (730, 625, 280, 65)
+PRISON_LEVEL_MODAL_CLAIM_POINT: tuple[int, int] = (871, 657)
 
 PRISON_TOP_PRISONER_BAR_POINT: tuple[int, int] = (910, 38)
 PRISON_ROSTER_CHECKIN_BTN_ROI: tuple[int, int, int, int] = (1010, 645, 255, 70)
@@ -131,6 +160,9 @@ RAW_PROD_START_POINT: tuple[int, int] = (265, 672)
 RAW_PROD_WORKERS_ROI: tuple[int, int, int, int] = (530, 260, 420, 55)
 RAW_PROD_SELECT_PRISONER_POINT: tuple[int, int] = (885, 668)
 RAW_PROD_PICKER_GRID_ROI: tuple[int, int, int, int] = (20, 80, 1240, 455)
+RAW_PROD_PICKER_SCROLL_GRID_ROI: tuple[int, int, int, int] = (20, 80, 1240, 550)
+PRISONER_PICKER_SCROLL_DOWN_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((640, 520), (640, 200))
+PRISON_TOOLTIP_EXIT_ROI: tuple[int, int, int, int] = (450, 650, 380, 65)
 RAW_PROD_PICKER_CARD_CENTERS: tuple[tuple[int, int], ...] = (
     (118, 190),
     (326, 190),
@@ -149,6 +181,14 @@ RAW_PROD_PICKER_COUNT_ROI: tuple[int, int, int, int] = (20, 645, 360, 65)
 RAW_PROD_PICKER_QUICK_BTN_ROI: tuple[int, int, int, int] = (810, 640, 240, 70)
 RAW_PROD_PICKER_QUICK_BTN_POINT: tuple[int, int] = (932, 672)
 RAW_PROD_PICKER_CONFIRM_POINT: tuple[int, int] = (1152, 672)
+PRISONER_PICKER_FILTER_BTN_ROI: tuple[int, int, int, int] = (1100, 12, 170, 58)
+PRISONER_PICKER_FILTER_BTN_POINT: tuple[int, int] = (1185, 42)
+PRISONER_PICKER_FILTER_MODAL_ROI: tuple[int, int, int, int] = (160, 140, 960, 460)
+PRISONER_PICKER_FILTER_SPEC_ALL_POINT: tuple[int, int] = (361, 382)
+PRISONER_PICKER_FILTER_SPEC_CUT_POINT: tuple[int, int] = (522, 382)
+PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT: tuple[int, int] = (685, 382)
+PRISONER_PICKER_FILTER_CANCEL_POINT: tuple[int, int] = (320, 561)
+PRISONER_PICKER_FILTER_CONFIRM_POINT: tuple[int, int] = (953, 561)
 
 WORKSHOP_ENTER_EDIT_POINT: tuple[int, int] = (1134, 634)
 WS_EDIT_PANEL_CHECK_ROI: tuple[int, int, int, int] = (30, 470, 380, 60)
@@ -648,6 +688,30 @@ def parse_warehouse_modal_remaining(
     return None
 
 
+def parse_warehouse_modal_qty(
+    qty_entries: Sequence[Mapping[str, Any]],
+) -> Optional[tuple[int, int]]:
+    """解析仓库容量购买弹窗滑条上方的「当前选中 / 上限」分数（如 1/0、100/100）。"""
+    merged = _safe_merge(qty_entries, max_gap_x=12, max_row_diff=12.0)
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        frac = _parse_fraction(text)
+        if frac is not None:
+            return frac
+    return None
+
+
+def compute_warehouse_slider_x(target_qty: int, max_qty: int) -> int:
+    """按目标购买次数与上限计算仓库扩容滑条在 1280x720 坐标中的目标 X 值。"""
+    if max_qty <= 1 or target_qty <= 1:
+        return WAREHOUSE_MODAL_SLIDER_X_MIN
+    if target_qty >= max_qty:
+        return WAREHOUSE_MODAL_SLIDER_X_MAX
+    ratio = max(0.0, min(1.0, float(target_qty - 1) / float(max_qty - 1)))
+    span = WAREHOUSE_MODAL_SLIDER_X_MAX - WAREHOUSE_MODAL_SLIDER_X_MIN
+    return int(round(WAREHOUSE_MODAL_SLIDER_X_MIN + ratio * span))
+
+
 def parse_predeposit_balance(bal_entries: Sequence[Mapping[str, Any]]) -> Optional[int]:
     """解析原料车间生产页左下角「铁盟币存量」数值。"""
     merged = _safe_merge(bal_entries, max_gap_x=14, max_row_diff=12.0)
@@ -788,8 +852,40 @@ def find_production_recipe_card_point(
     return None
 
 
+def has_red_shortage_text(
+    image: Any,
+    roi: tuple[int, int, int, int] = PROD_READY_MAT_ROW_ROI,
+) -> bool:
+    """检测排产物料数字区是否存在缺料红字（区分实机白字被误识斜杠与真红字 0/req）。"""
+    if image is None:
+        return False
+    try:
+        arr = np.asarray(image)
+    except Exception:
+        return False
+    if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] <= 0 or arr.shape[1] <= 0:
+        return False
+    img_h, img_w = int(arr.shape[0]), int(arr.shape[1])
+    rx, ry, rw, rh = roi
+    x1 = max(0, min(img_w - 1, int(round(rx * img_w / 1280.0))))
+    y1 = max(0, min(img_h - 1, int(round(ry * img_h / 720.0))))
+    x2 = max(x1 + 1, min(img_w, int(round((rx + rw) * img_w / 1280.0))))
+    y2 = max(y1 + 1, min(img_h, int(round((ry + rh) * img_h / 720.0))))
+    patch = arr[y1:y2, x1:x2, :3]
+    if patch.size == 0:
+        return False
+    b = patch[..., 0].astype(int)
+    g = patch[..., 1].astype(int)
+    r = patch[..., 2].astype(int)
+    red_pixels = int(np.count_nonzero((r >= 165) & (g <= 100) & (b <= 100) & ((r - np.maximum(g, b)) >= 70)))
+    min_pixels = max(4, int(round(5.0 * (img_w * img_h) / (1280.0 * 720.0))))
+    return red_pixels >= min_pixels
+
+
 def parse_production_ready_panel(
     panel_entries: Sequence[Mapping[str, Any]],
+    *,
+    image: Any = None,
 ) -> dict[str, Any]:
     """解析选定配方与囚犯后右下角面板的原料充足度与「确定」状态。"""
     merged = _safe_merge(panel_entries, max_gap_x=10, max_row_diff=12.0)
@@ -797,20 +893,67 @@ def parse_production_ready_panel(
     has_confirm = ("确定" in joined) and ("请先选择生产人员和配方" not in joined)
 
     ratios: list[tuple[int, int]] = []
+    bare_nums: list[int] = []
+    has_mat_row_number = False
     for entry in merged:
         text = _clean_text(entry.get("text"))
-        if "/" not in text or "-/-" in text:
+        if not text or "-/-" in text:
             continue
         center = _entry_center(entry)
-        if center is not None:
-            cx, cy = center
-            if not (545 <= cy <= 650 and cx <= 1065):
+        if "/" in text:
+            if center is not None:
+                cx, cy = center
+                if not (545 <= cy <= 650 and cx <= 1065):
+                    continue
+            frac = _parse_fraction(text)
+            if frac is not None and frac[1] > 0:
+                ratios.append(frac)
                 continue
-        frac = _parse_fraction(text)
-        if frac is not None and frac[1] > 0:
-            ratios.append(frac)
+            lead_slash = re.fullmatch(r"/\s*(\d{1,5})", text)
+            if lead_slash is not None:
+                req_val = int(lead_slash.group(1))
+                if req_val > 0:
+                    ratios.append((0, req_val))
+            continue
 
-    materials_sufficient = bool(ratios) and all(owned >= req and req > 0 for owned, req in ratios)
+        # 物料数量带孤立整数：可能是缺料红字 "0/" 被吞（如 12/48），也可能是充足白字 "/" 被误识成 "7"（如 1967）
+        if center is not None and re.fullmatch(r"\d{1,5}", text):
+            cx, cy = center
+            if 595 <= cy <= 645 and 785 <= cx <= 1065:
+                req_val = int(text)
+                if req_val > 0:
+                    has_mat_row_number = True
+                    bare_nums.append(req_val)
+
+    valid_image = False
+    if image is not None:
+        try:
+            arr = np.asarray(image)
+            valid_image = arr.ndim == 3 and arr.shape[2] >= 3 and arr.shape[0] > 0 and arr.shape[1] > 0
+        except Exception:
+            valid_image = False
+
+    if valid_image:
+        if has_red_shortage_text(image, PROD_READY_MAT_ROW_ROI):
+            materials_sufficient = False
+        elif ratios:
+            materials_sufficient = all(owned >= req and req > 0 for owned, req in ratios)
+        elif has_mat_row_number or (has_confirm and ("所需材料" in joined or "预估产量" in joined)):
+            materials_sufficient = True
+        else:
+            materials_sufficient = False
+    else:
+        for val in bare_nums:
+            if 1 <= val <= 300:
+                ratios.append((0, val))
+        has_slashed_concat = any(val > 300 for val in bare_nums)
+        if ratios:
+            materials_sufficient = all(owned >= req and req > 0 for owned, req in ratios)
+        elif has_slashed_concat:
+            materials_sufficient = True
+        else:
+            materials_sufficient = False
+
     return {
         "has_confirm": has_confirm,
         "materials_sufficient": materials_sufficient,
@@ -1049,10 +1192,12 @@ def find_idle_prisoner_card_points(
     grid_entries: Sequence[Mapping[str, Any]],
     *,
     max_pick: int = 6,
+    allow_scrolled_layout: bool = False,
 ) -> list[tuple[int, int]]:
-    """从「选择囚犯 / 快速编队」2×6 网格中挑选未忙碌且未选中的囚犯卡片中心坐标。"""
+    """从「选择囚犯 / 快速编队」网格中挑选未忙碌且未选中的囚犯卡片中心坐标（支持翻页布局）。"""
     if max_pick <= 0:
         return []
+    max_y = 630.0 if allow_scrolled_layout else 535.0
     badged_slots: set[tuple[int, int]] = set()
     for entry in grid_entries:
         if not isinstance(entry, Mapping):
@@ -1064,16 +1209,24 @@ def find_idle_prisoner_card_points(
         x, y, w, h = box
         cx = x + w / 2.0
         cy = y + h / 2.0
-        if cy < 80.0 or cy > 535.0 or cx < 20.0 or cx > 1265.0:
+        if cy < 80.0 or cy > max_y or cx < 20.0 or cx > 1265.0:
             continue
-        row = 0 if cy < 305.0 else 1
         col = min(5, max(0, int((cx - 20.0) // 208.0)))
         dx = cx - (20.0 + col * 208.0)
-        # 卡片右下角所属房间角标区域（如 合1/金2 或被误识成单字符 '8'）
-        if w <= 56.0 and 148.0 <= dx <= 195.0 and (
-            (row == 0 and 226.0 <= cy <= 250.0) or (row == 1 and 450.0 <= cy <= 474.0)
-        ):
-            badged_slots.add((row, col))
+        if allow_scrolled_layout:
+            row = 0 if cy < 195.0 else (1 if cy < 405.0 else 2)
+            # 翻页后中行/底行卡片右下角角标偏移区域
+            if w <= 56.0 and 148.0 <= dx <= 195.0 and (
+                (row == 1 and 325.0 <= cy <= 365.0) or (row == 2 and 545.0 <= cy <= 590.0)
+            ):
+                badged_slots.add((row, col))
+        else:
+            row = 0 if cy < 305.0 else 1
+            # 卡片右下角所属房间角标区域（如 合1/金2 或被误识成单字符 '8'）
+            if w <= 56.0 and 148.0 <= dx <= 195.0 and (
+                (row == 0 and 226.0 <= cy <= 250.0) or (row == 1 and 450.0 <= cy <= 474.0)
+            ):
+                badged_slots.add((row, col))
 
     merged = _safe_merge(grid_entries, max_gap_x=10, max_row_diff=12.0)
     slot_texts: dict[tuple[int, int], list[str]] = {}
@@ -1084,17 +1237,21 @@ def find_idle_prisoner_card_points(
         if not text or center is None:
             continue
         cx, cy = center
-        if cy < 80 or cy > 535 or cx < 20 or cx > 1265:
+        if cy < 80 or cy > max_y or cx < 20 or cx > 1265:
             continue
-        row = 0 if cy < 305 else 1
+        if allow_scrolled_layout:
+            row = 0 if cy < 195 else (1 if cy < 405 else 2)
+        else:
+            row = 0 if cy < 305 else 1
         col = min(5, max(0, int((cx - 20) // 208)))
         slot_texts.setdefault((row, col), []).append(text)
 
     populated_hints = ("刑期", "%", "剪裁", "织造", "主管", "经理", "包工头", "0000")
     busy_or_selected_hints = ("生产中", "产中", "忙碌", "工作中", "选中", "号工位", "工位", "车间", "原料")
 
+    row_order = (2, 1) if allow_scrolled_layout else (0, 1)
     picked: list[tuple[int, int]] = []
-    for row in (0, 1):
+    for row in row_order:
         for col in range(6):
             if (row, col) in badged_slots:
                 continue
@@ -1107,7 +1264,11 @@ def find_idle_prisoner_card_points(
                 continue
             if not any(ok in joined for ok in populated_hints):
                 continue
-            picked.append(RAW_PROD_PICKER_CARD_CENTERS[row * 6 + col])
+            if allow_scrolled_layout:
+                center_y = 295 if row == 1 else 515
+                picked.append((118 + col * 208, center_y))
+            else:
+                picked.append(RAW_PROD_PICKER_CARD_CENTERS[row * 6 + col])
             if len(picked) >= max_pick:
                 return picked
     return picked
@@ -1129,7 +1290,7 @@ def parse_workshop_machine_upgrade_cost(
     can_upgrade = (
         ("机器升级" in btn_text)
         and (not huashi_blocked)
-        and (not any(kw in combined for kw in ("满级", "不足", "锁定", "已升级")))
+        and (not any(kw in combined for kw in ("满级", "不足", "锁定", "解锁", "已升级", "需研发")))
     )
 
     required_coins: Optional[int] = None
@@ -1175,9 +1336,443 @@ def has_unset_workshop_leader(top_entries: Sequence[Mapping[str, Any]]) -> bool:
 
 
 def has_workshop_leader_set(top_entries: Sequence[Mapping[str, Any]]) -> bool:
-    """判定生产车间顶栏「车间组长」是否已设置有效组长（非「未设置」且含组长名称，避免漏识第二行时误判）。"""
+    """判定生产车间顶栏「车间组长」是否已设置有效组长（兼容含「组长」与「安全主管/违规下降」实机样式）。"""
     joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(top_entries, max_gap_x=10, max_row_diff=12.0))
-    if "组长" not in joined or "未设置" in joined:
+    if not joined or "未设置" in joined:
         return False
-    remainder = re.sub(r"[\s:：·\-_]+", "", joined.replace("车间组长", "").replace("组长", ""))
-    return bool(remainder) and remainder not in {"无", "空", "未"}
+    if "组长" in joined:
+        remainder = re.sub(r"[\s:：·\-_]+", "", joined.replace("车间组长", "").replace("组长", ""))
+        return bool(remainder) and remainder not in {"无", "空", "未"}
+    return any(kw in joined for kw in ("主管", "经理", "包工头", "违规", "生产率", "效率", "下降", "提升", "%"))
+
+
+def find_workshop_claim_all_point(
+    entries: Sequence[Mapping[str, Any]],
+) -> Optional[tuple[int, int]]:
+    """在 WORKSHOP_INTERIOR_CHECK_ROI 中查找「全部领取」图标中心坐标。"""
+    for entry in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0):
+        text = _clean_text(entry.get("text"))
+        if "全部领取" in text:
+            pt = _entry_center(entry)
+            if pt is None:
+                return None
+            cx, cy = pt
+            if cy >= 650:
+                return (cx, max(615, cy - 48))
+            return (cx, cy)
+    return None
+
+
+def has_workshop_accelerate_all(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定车间内景右下角是否出现「全部加速」（车间生产运行中、车间编辑被锁定）。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0))
+    return "全部加速" in joined
+
+
+def is_claimable_badge_text(text: Any) -> bool:
+    """判定总览或放大房间卡片左下角的「可领取」徽标（兼容 OCR 错字并排除已领取）。"""
+    cleaned = _clean_text(text)
+    if not cleaned:
+        return False
+    if any(neg in cleaned for neg in ("已领取", "无法领取", "不可领取", "已领")):
+        return False
+    if "可领取" in cleaned:
+        return True
+    return re.search(r"可.{0,2}取", cleaned) is not None
+
+
+def find_zoomed_room_claim_points(
+    entries: Sequence[Mapping[str, Any]],
+) -> tuple[Optional[tuple[int, int]], Optional[tuple[int, int]]]:
+    """在 ROOM_ZOOMED_CLAIM_ROI 中定位可领取齿轮中心与「可领取」标签中心 -> (gear_pt, badge_pt)。"""
+    merged = _safe_merge(entries, max_gap_x=10, max_row_diff=12.0)
+    for entry in merged:
+        if not isinstance(entry, Mapping):
+            continue
+        if not is_claimable_badge_text(entry.get("text")):
+            continue
+        box = _entry_box(entry)
+        center = _entry_center(entry)
+        if box is None or center is None:
+            continue
+        _bx, by, _bw, bh = box
+        cx, cy = center
+        gear_pt = (cx, min(425, by + bh + 34))
+        return gear_pt, (cx, cy)
+    return None, None
+
+
+def find_raw_prod_claim_points(
+    entries: Sequence[Mapping[str, Any]],
+) -> tuple[Optional[tuple[int, int]], Optional[tuple[int, int]]]:
+    """在原料车间「生产」详情页 RAW_PROD_CLAIM_ROI 中定位左侧产物图标中心与「可领取」胶囊中心 -> (icon_pt, badge_pt)。"""
+    merged = _safe_merge(entries, max_gap_x=10, max_row_diff=12.0)
+    for entry in merged:
+        if not isinstance(entry, Mapping):
+            continue
+        if not is_claimable_badge_text(entry.get("text")):
+            continue
+        box = _entry_box(entry)
+        center = _entry_center(entry)
+        if box is None or center is None:
+            continue
+        _bx, by, _bw, bh = box
+        cx, cy = center
+        icon_pt = (cx, min(355, by + bh + 44))
+        return icon_pt, (cx, cy)
+    return None, None
+
+
+def parse_raw_prod_warehouse_usage(
+    entries: Sequence[Mapping[str, Any]],
+) -> tuple[Optional[int], Optional[int]]:
+    """解析原料车间「生产」详情页顶栏「原料仓库容量 used/cap」。"""
+    merged = _safe_merge(entries, max_gap_x=12, max_row_diff=12.0)
+    for entry in merged:
+        if not isinstance(entry, Mapping):
+            continue
+        text = _clean_text(entry.get("text"))
+        if "/" not in text:
+            continue
+        frac = _parse_fraction(text)
+        if frac is not None and frac[1] > 0:
+            return frac
+    return None, None
+
+
+def has_overview_room_claim_badge(
+    entries: Sequence[Mapping[str, Any]],
+    aliases: Sequence[str],
+) -> bool:
+    """判定总览网格中匹配 aliases 的房间卡片左下紧邻区是否仍挂有「可领取」徽标。"""
+    merged = _safe_merge(entries, max_gap_x=24, max_row_diff=14.0)
+    normalized: list[tuple[str, tuple[int, int], Optional[tuple[int, int, int, int]]]] = []
+    for entry in merged:
+        if not isinstance(entry, Mapping):
+            continue
+        text = _clean_text(entry.get("text"))
+        center = _entry_center(entry)
+        if text and center is not None:
+            normalized.append((text, center, _entry_box(entry)))
+
+    for text, (rx, ry), rbox in normalized:
+        if any(hint in text for hint in REQUIREMENT_LABEL_HINTS):
+            continue
+        if any(hint in text for hint in LOCKED_HINTS):
+            continue
+        if not any(alias in text for alias in aliases):
+            continue
+        if is_claimable_badge_text(text):
+            return True
+        rbx = rbox[0] if rbox is not None else rx
+        for nb_text, (nx, ny), nbox in normalized:
+            if not is_claimable_badge_text(nb_text):
+                continue
+            nbx = nbox[0] if nbox is not None else nx
+            horiz_ok = (
+                (-35 <= (nbx - rbx) <= 125)
+                if (rbox is not None and nbox is not None)
+                else (-95 <= (nx - rx) <= 95)
+            )
+            if horiz_ok and 8 <= (ny - ry) <= 65:
+                return True
+    return False
+
+
+def is_prison_reward_popup_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定是否出现领取产物/奖励后的「获得物品 / 制作完成 / 触碰空白区域退出」弹层。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    return any(
+        kw in joined
+        for kw in ("获得物品", "获得奖励", "点击空白", "点击任意", "触碰空白", "制作完成", "生产完成", "领取成功")
+    )
+
+
+def is_raw_prod_detail_entries(
+    action_entries: Sequence[Mapping[str, Any]],
+    workers_entries: Sequence[Mapping[str, Any]],
+    wh_entries: Sequence[Mapping[str, Any]] = (),
+) -> bool:
+    """严格判定当前画面是否已真正进入原料车间「生产」详情页（严防在总览卡顿时放行）。"""
+    action_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(action_entries, max_gap_x=10, max_row_diff=12.0))
+    workers_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(workers_entries, max_gap_x=12, max_row_diff=12.0))
+    wh_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(wh_entries, max_gap_x=12, max_row_diff=12.0))
+    # 若左下动作区仍出现总览底栏文字，说明仍在总览页面，绝非生产详情页
+    if any(ov_kw in action_text for ov_kw in ("订单站", "生活技能", "兑换商店")):
+        return False
+    if any(kw in action_text for kw in ("开始生产", "终止", "加速")):
+        return True
+    if any(kw in workers_text for kw in ("工作名单", "替补名单")):
+        return True
+    if "原料仓库" in wh_text:
+        return True
+    return False
+
+
+def is_prisoner_picker_entries(
+    count_entries: Sequence[Mapping[str, Any]],
+    grid_entries: Sequence[Mapping[str, Any]],
+) -> bool:
+    """严格判定当前画面是否已真正进入「选择囚犯 / 快速编队」界面（排除停留在生产页误点卡片）。"""
+    cnt_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(count_entries, max_gap_x=12, max_row_diff=12.0))
+    grid_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(grid_entries, max_gap_x=12, max_row_diff=12.0))
+    if any(bad in grid_text for bad in ("铁盟币存量", "额外生产率", "电力消耗", "生产速度")):
+        return False
+    if any(kw in cnt_text for kw in ("囚犯", "已选", "选择", "/")):
+        return True
+    if any(kw in grid_text for kw in ("刑期", "0000", "号工位")):
+        return True
+    return False
+
+
+def parse_picker_quick_select_mode(entries: Sequence[Mapping[str, Any]]) -> str:
+    """解析选囚右下角「一键选中 / 一键取消」按钮模式，防止误触一键取消清空已有人员。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    if "取消" in joined:
+        return "cancel"
+    if "选中" in joined or "全选" in joined:
+        return "select"
+    return "unknown"
+
+
+def is_prisoner_filter_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定当前画面是否已弹出选囚界面的「筛选」弹窗（性格 / 特长 / 稀有度）。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    has_specialty = ("特长" in joined) or ("剪裁" in joined and "织造" in joined)
+    has_modal_ctrl = ("确认" in joined) or ("取消" in joined) or ("稀有度" in joined)
+    return has_specialty and has_modal_ctrl
+
+
+def find_prisoner_filter_specialty_point(
+    entries: Sequence[Mapping[str, Any]],
+    specialty: str,
+) -> tuple[int, int]:
+    """在「筛选」弹窗中定位「特长」行（全部 / 剪裁 / 织造）按钮中心，避开性格/稀有度两行同名全部。"""
+    fallbacks = {
+        "全部": PRISONER_PICKER_FILTER_SPEC_ALL_POINT,
+        "剪裁": PRISONER_PICKER_FILTER_SPEC_CUT_POINT,
+        "织造": PRISONER_PICKER_FILTER_SPEC_WEAVE_POINT,
+    }
+    target = str(specialty or "全部").strip()
+    fallback = fallbacks.get(target, PRISONER_PICKER_FILTER_SPEC_ALL_POINT)
+    merged = _safe_merge(entries, max_gap_x=10, max_row_diff=12.0)
+
+    spec_y = float(PRISONER_PICKER_FILTER_SPEC_ALL_POINT[1])
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        if "特长" in text:
+            pt = _entry_center(entry)
+            if pt is not None and 300 <= pt[1] <= 460:
+                spec_y = float(pt[1])
+                break
+
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        if target and target in text:
+            pt = _entry_center(entry)
+            if pt is not None and abs(float(pt[1]) - spec_y) <= 45.0 and pt[0] >= 260:
+                return pt
+    return fallback
+
+
+def find_prisoner_filter_confirm_point(entries: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
+    """在「筛选」弹窗底部定位「确认」按钮中心坐标。"""
+    for entry in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0):
+        text = _clean_text(entry.get("text"))
+        if "确认" in text:
+            pt = _entry_center(entry)
+            if pt is not None and pt[1] >= 490 and pt[0] >= 640:
+                return pt
+    return PRISONER_PICKER_FILTER_CONFIRM_POINT
+
+
+def is_warehouse_full_hint_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定是否出现「仓库已满 / 容量不足 / 即将达到上限」阻塞提示。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    return any(
+        kw in joined
+        for kw in ("仓库已满", "容量不足", "已达上限", "超出上限", "即将达到上限", "达到上限", "丢失部分物品")
+    )
+
+
+def is_warehouse_overflow_confirm_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定当前是否弹出「仓库容量即将达到上限，领取后将丢失部分物品」的取消/确认模态弹窗。"""
+    if not is_warehouse_full_hint_entries(entries):
+        return False
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    return any(kw in joined for kw in ("取消", "确认", "丢失部分物品", "即将达到上限"))
+
+
+def find_warehouse_overflow_cancel_point(entries: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
+    """在仓库上限确认弹窗中定位左侧「取消」按钮中心坐标，严禁返回右侧「确认」。"""
+    for entry in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0):
+        text = _clean_text(entry.get("text"))
+        if "取消" in text:
+            pt = _entry_center(entry)
+            if pt is not None and pt[0] < 640 and pt[1] >= 440:
+                return pt
+    return PRISON_WAREHOUSE_OVERFLOW_CANCEL_POINT
+
+
+def should_predeposit_raw_workshop(
+    cur_bal: Optional[int],
+    target_coins: int,
+    *,
+    is_running: bool,
+    refill_ratio: float = 0.5,
+) -> tuple[bool, str]:
+    """判定原料车间是否需要点击「预存」（运行中或存量 >= target*refill_ratio 时跳过点弹窗）。"""
+    if target_coins <= 1 or cur_bal is None:
+        return False, "invalid_or_unknown"
+    if is_running:
+        return False, "already_running"
+    threshold = max(1, int(round(float(target_coins) * float(refill_ratio))))
+    if int(cur_bal) >= threshold:
+        return False, "balance_sufficient"
+    return True, "need_refill"
+
+
+def has_prisoner_checkin_pending_preview(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """识别办理入住页点全选后未提交成功的预览态（如 6-6/ 32 11+6/ 24）。"""
+    joined = " ".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=18, max_row_diff=14.0))
+    return re.search(r"\d+\s*[-+]\s*\d+\s*/\s*\d+", joined) is not None
+
+
+def has_red_notification_dot(
+    image: Any,
+    roi: tuple[int, int, int, int],
+) -> bool:
+    """检测 1280x720 比例区域内是否存在醒目红点角标（按 BGR 红色通道差值判定）。"""
+    if image is None:
+        return False
+    try:
+        arr = np.asarray(image)
+    except Exception:
+        return False
+    if arr.ndim != 3 or arr.shape[2] < 3 or arr.shape[0] <= 0 or arr.shape[1] <= 0:
+        return False
+    img_h, img_w = int(arr.shape[0]), int(arr.shape[1])
+    rx, ry, rw, rh = roi
+    x1 = max(0, min(img_w - 1, int(round(rx * img_w / 1280.0))))
+    y1 = max(0, min(img_h - 1, int(round(ry * img_h / 720.0))))
+    x2 = max(x1 + 1, min(img_w, int(round((rx + rw) * img_w / 1280.0))))
+    y2 = max(y1 + 1, min(img_h, int(round((ry + rh) * img_h / 720.0))))
+    patch = arr[y1:y2, x1:x2, :3]
+    if patch.size == 0:
+        return False
+    b = patch[..., 0].astype(int)
+    g = patch[..., 1].astype(int)
+    r = patch[..., 2].astype(int)
+    red_pixels = int(np.count_nonzero((r >= 175) & (g <= 90) & (b <= 90) & ((r - np.maximum(g, b)) >= 90)))
+    min_pixels = max(8, int(round(12.0 * (img_w * img_h) / (1280.0 * 720.0))))
+    return red_pixels >= min_pixels
+
+
+def is_prison_level_reward_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定是否已打开顶栏「整顿中心等级奖励」弹窗。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0))
+    return any(kw in joined for kw in ("等级奖励", "整顿中心等级"))
+
+
+def find_level_reward_claim_point(
+    entries: Sequence[Mapping[str, Any]],
+) -> Optional[tuple[int, int]]:
+    """在等级奖励页底部按钮区查找未领取的「领取奖励」按钮中心坐标。"""
+    for entry in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0):
+        text = _clean_text(entry.get("text"))
+        if not text or "已领取" in text or "未达成" in text:
+            continue
+        if "领取奖励" in text or "领取" in text:
+            return _entry_center(entry) or PRISON_LEVEL_MODAL_CLAIM_POINT
+    return None
+
+
+def is_constructing_bubble_entries(bubble_entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定房间放大后右侧气泡是否为正在施工升级状态（「加速 / 立即完成」）。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(bubble_entries, max_gap_x=14, max_row_diff=12.0))
+    if "立即完成" in joined:
+        return True
+    return ("加速" in joined) and ("生产" not in joined) and ("建设" not in joined)
+
+
+def find_workshop_event_or_heal_button(
+    entries: Sequence[Mapping[str, Any]],
+) -> tuple[Optional[tuple[int, int]], str]:
+    """扫描 WORKSHOP_INTERIOR_EVENT_ROI（订单记录右侧第 4 槽），识别车间「事件处理」或同位「治疗/救治」图标中心。"""
+    merged = _safe_merge(entries, max_gap_x=10, max_row_diff=12.0)
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        if any(kw in text for kw in ("事件处理", "突发事件")):
+            pt = _entry_center(entry) or WORKSHOP_INTERIOR_EVENT_FALLBACK
+            if pt[1] >= 650:
+                pt = (pt[0], max(615, pt[1] - 48))
+            return pt, "event"
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        if any(kw in text for kw in ("全部治疗", "治疗", "救治")):
+            pt = _entry_center(entry) or WORKSHOP_INTERIOR_EVENT_FALLBACK
+            if pt[1] >= 650:
+                pt = (pt[0], max(615, pt[1] - 48))
+            return pt, "heal"
+    return None, "none"
+
+
+def find_dorm_heal_all_point(
+    entries: Sequence[Mapping[str, Any]],
+) -> Optional[tuple[int, int]]:
+    """扫描宿舍右下角 DORM_HEAL_ALL_ROI，定位白底红十字「全部治疗」按钮中心。"""
+    for entry in _safe_merge(entries, max_gap_x=10, max_row_diff=12.0):
+        text = _clean_text(entry.get("text"))
+        if any(kw in text for kw in ("全部治疗", "治疗", "救治")):
+            return _entry_center(entry) or DORM_HEAL_ALL_FALLBACK
+    return None
+
+
+def is_dorm_interior_entries(
+    top_entries: Sequence[Mapping[str, Any]],
+    dock_entries: Sequence[Mapping[str, Any]],
+) -> bool:
+    """判定当前是否已进入「整顿宿舍」内景。"""
+    top_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(top_entries, max_gap_x=12, max_row_diff=12.0))
+    dock_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(dock_entries, max_gap_x=12, max_row_diff=12.0))
+    if any(kw in top_text for kw in ("整顿宿舍", "已解锁床位")):
+        return True
+    if any(kw in dock_text for kw in ("宿舍导航", "已解锁生活区域")):
+        return True
+    return False
+
+
+def is_infirmary_report_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定是否出现「医务室情况报告」弹窗。"""
+    joined = "".join(_clean_text(e.get("text")) for e in _safe_merge(entries, max_gap_x=12, max_row_diff=12.0)).upper()
+    return any(
+        kw in joined
+        for kw in ("医务室情况报告", "INFIRMARYREPORT", "诊断病情", "治愈情况", "报告完毕")
+    )
+
+
+def is_infirmary_interior_entries(top_entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定当前是否已停在「医务室（保健室）」内景。"""
+    top_text = "".join(_clean_text(e.get("text")) for e in _safe_merge(top_entries, max_gap_x=12, max_row_diff=12.0)).upper()
+    if any(kw in top_text for kw in ("保健室", "查看报告", "当前床位数", "等待治疗队列")):
+        return True
+    if "医务室" in top_text and "LV" in top_text and "整顿中心" not in top_text:
+        return True
+    return False
+
+
+def find_infirmary_enter_bubble_point(
+    bubble_entries: Sequence[Mapping[str, Any]],
+) -> Optional[tuple[int, int]]:
+    """在医务室放大气泡区查找进入内景的气泡中心（排除「建设 / 加速 / 立即完成」）。"""
+    merged = _safe_merge(bubble_entries, max_gap_x=14, max_row_diff=12.0)
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        if not text or any(bad in text for bad in ("建设", "加速", "立即完成")):
+            continue
+        if any(kw in text for kw in ("进入", "治疗", "查看", "保健", "医务", "详情")):
+            return _entry_center(entry) or ROOM_BUBBLE_TOP_FALLBACK
+    joined = "".join(_clean_text(e.get("text")) for e in merged)
+    if "建设" in joined and not any(bad in joined for bad in ("加速", "立即完成")):
+        return ROOM_BUBBLE_TOP_FALLBACK
+    return None

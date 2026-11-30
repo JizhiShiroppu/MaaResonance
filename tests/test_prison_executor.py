@@ -382,6 +382,24 @@ class PrisonExecutorTests(unittest.TestCase):
         done_plan = build_prison_execution_plan(done_snap, done_report)
         self.assertEqual(build_semi_auto_guidance(done_snap, done_report, done_plan), [])
 
+        remote_checkin_receipt = receipt.model_copy(
+            update={
+                "skipped": [
+                    PrisonActionOutcome(
+                        category="do",
+                        action_type="prisoner_checkin",
+                        target="囚犯入住",
+                        status="skipped",
+                        detail="尚有 6 名未整顿囚犯，当前异地入口无法办理入住，需列车物理停靠云岫桥基地方可放人。",
+                    )
+                ]
+            }
+        )
+        guides_remote = build_semi_auto_guidance(snap, report, plan, remote_checkin_receipt)
+        self.assertTrue(
+            any("云岫桥基地" in g.title and "云岫桥基地" in " ".join(g.steps) for g in guides_remote)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
