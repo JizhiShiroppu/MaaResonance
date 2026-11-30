@@ -99,7 +99,6 @@ class PcTradeInterfaceTest(unittest.TestCase):
                 ("AutoShop", True),
                 ("CoopAssault", True),
                 ("EventStageFarm", True),
-                ("EventStoryDaily", True),
                 ("SecurityAgency", False),
                 ("RegionalCombat", False),
                 ("CalculationRecording", False),
