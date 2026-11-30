@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import ctypes
 import json
-from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
@@ -20,12 +19,13 @@ from agent.utils.input_guard import (
     record_controller_info,
     resolve_click_target_point,
     run_controller_click_guarded,
+    run_guarded_click,
+    run_guarded_swipe,
     safe_screencap,
     sleep_with_stop,
     wait_mouse_button_released,
 )
 from agent import clarity_recovery_action as cr
-from agent import mainline_quest_action as mq
 
 
 def _make_reco_detail(entries: list[dict[str, object]]):
@@ -41,6 +41,41 @@ def _make_reco_detail(entries: list[dict[str, object]]):
 
 
 class InputGuardAndClarityRetryTest(unittest.TestCase):
+    def test_actions_propagate_native_click_and_swipe_results(self) -> None:
+        for result, expected in (
+            (SimpleNamespace(success=True), True),
+            (SimpleNamespace(success=False), False),
+            (None, False),
+        ):
+            with self.subTest(result=result):
+                run_action = Mock(return_value=result)
+                ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False), run_action=run_action)
+                self.assertIs(run_guarded_click(ctx, "Tap", 10, 20, wait_release=False), expected)
+                self.assertIs(
+                    run_guarded_swipe(ctx, "Drag", (10, 20), (30, 40), wait_release=False),
+                    expected,
+                )
+                self.assertEqual(run_action.call_count, 2)
+
+    def test_controller_click_and_swipe_propagate_job_status(self) -> None:
+        for result, expected in (
+            (SimpleNamespace(succeeded=True), True),
+            (SimpleNamespace(succeeded=False), False),
+            (None, False),
+        ):
+            with self.subTest(result=result):
+                controller = Mock()
+                controller.post_click.return_value.wait.return_value = result
+                controller.post_swipe.return_value.wait.return_value = result
+                ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False, controller=controller))
+                self.assertIs(run_controller_click_guarded(ctx, 10, 20, wait_release=False), expected)
+                self.assertIs(
+                    run_guarded_swipe(ctx, "Drag", (10, 20), (30, 40), wait_release=False),
+                    expected,
+                )
+                controller.post_click.assert_called_once_with(10, 20)
+                controller.post_swipe.assert_called_once_with(10, 20, 30, 40, 500)
+
     def test_wait_mouse_button_released_zero_delay_wait_stop_and_timeout(self) -> None:
         ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
         sleeps: list[float] = []
@@ -171,54 +206,52 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
         ]
 
     def test_clarity_recover_retries_missed_confirm_without_double_counting(self) -> None:
-        for action_cls in (cr.ClarityRecoveryAction, mq.MainlineClarityRecoverAction):
-            with self.subTest(action_cls=action_cls.__name__):
-                cr._CLARITY_USED_BY_TASK.clear()
-                taps: list[tuple[str, tuple[int, int]]] = []
-                screens = iter(
-                    [
-                        self._clarity_select_screen(),  # initial scan
-                        self._clarity_confirm_popup(),  # popup after tapping card
-                        self._clarity_confirm_popup(),  # after 1st confirm missed!
-                        [{"text": "已恢复", "box": [540, 320, 120, 35]}],  # after 2nd confirm succeeded!
-                        [{"text": "前往作战", "box": [940, 520, 120, 40]}],  # after closing notice
-                    ]
-                )
+        cr._CLARITY_USED_BY_TASK.clear()
+        taps: list[tuple[str, tuple[int, int]]] = []
+        screens = iter(
+            [
+                self._clarity_select_screen(),  # initial scan
+                self._clarity_confirm_popup(),  # popup after tapping card
+                self._clarity_confirm_popup(),  # after 1st confirm missed!
+                [{"text": "已恢复", "box": [540, 320, 120, 35]}],  # after 2nd confirm succeeded!
+                [{"text": "前往作战", "box": [940, 520, 120, 40]}],  # after closing notice
+            ]
+        )
 
-                def fake_run_reco(node_name, image, override):
-                    return _make_reco_detail(next(screens))
+        def fake_run_reco(node_name, image, override):
+            return _make_reco_detail(next(screens))
 
-                def fake_run_action(node_name, box, detail, override):
-                    target = override[node_name]["target"]
-                    taps.append((node_name, (int(target[0]), int(target[1]))))
-                    return SimpleNamespace(succeeded=True)
+        def fake_run_action(node_name, box, detail, override):
+            target = override[node_name]["target"]
+            taps.append((node_name, (int(target[0]), int(target[1]))))
+            return SimpleNamespace(success=True)
 
-                ctx = SimpleNamespace(
-                    tasker=SimpleNamespace(
-                        stopping=False,
-                        controller=SimpleNamespace(
-                            post_screencap=lambda: SimpleNamespace(wait=lambda: SimpleNamespace(succeeded=True)),
-                            cached_image="dummy",
-                        ),
-                    ),
-                    run_recognition=fake_run_reco,
-                    run_action=fake_run_action,
-                )
-                argv = SimpleNamespace(
-                    node_name="TestClarity",
-                    custom_action_param=json.dumps({"candy_use_limit": 2}),
-                    task_detail=SimpleNamespace(task_id=9901),
-                )
+        ctx = SimpleNamespace(
+            tasker=SimpleNamespace(
+                stopping=False,
+                controller=SimpleNamespace(
+                    post_screencap=lambda: SimpleNamespace(wait=lambda: SimpleNamespace(succeeded=True)),
+                    cached_image="dummy",
+                ),
+            ),
+            run_recognition=fake_run_reco,
+            run_action=fake_run_action,
+        )
+        argv = SimpleNamespace(
+            node_name="TestClarity",
+            custom_action_param=json.dumps({"candy_use_limit": 2}),
+            task_detail=SimpleNamespace(task_id=9901),
+        )
 
-                with patch("agent.utils.input_guard.wait_mouse_button_released", return_value=True), patch(
-                    "agent.clarity_recovery_action.sleep_with_stop", return_value=True
-                ):
-                    ok = action_cls().run(ctx, argv)
+        with patch("agent.utils.input_guard.wait_mouse_button_released", return_value=True), patch(
+            "agent.clarity_recovery_action.sleep_with_stop", return_value=True
+        ):
+            ok = cr.ClarityRecoveryAction().run(ctx, argv)
 
-                self.assertTrue(ok)
-                self.assertEqual(cr._CLARITY_USED_BY_TASK[9901].get("candy"), 1)
-                confirm_taps = [name for name, _pt in taps if "Confirm" in name]
-                self.assertEqual(len(confirm_taps), 2)
+        self.assertTrue(ok)
+        self.assertEqual(cr._CLARITY_USED_BY_TASK[9901].get("candy"), 1)
+        confirm_taps = [name for name, _pt in taps if "Confirm" in name]
+        self.assertEqual(len(confirm_taps), 2)
 
     def test_clarity_recover_aborts_and_cancels_after_3_missed_confirms(self) -> None:
         cr._CLARITY_USED_BY_TASK.clear()
@@ -239,7 +272,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
         def fake_run_action(node_name, box, detail, override):
             target = override[node_name]["target"]
             taps.append((node_name, (int(target[0]), int(target[1]))))
-            return SimpleNamespace(succeeded=True)
+            return SimpleNamespace(success=True)
 
         ctx = SimpleNamespace(
             tasker=SimpleNamespace(
@@ -313,7 +346,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
 
         def fake_run_action(node_name, box, detail, override):
             recorded_actions.append((node_name, override[node_name]))
-            return SimpleNamespace(succeeded=True)
+            return SimpleNamespace(success=True)
 
         def _make_ctx(info: dict[str, object]):
             return SimpleNamespace(
@@ -326,7 +359,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
         ctx_seize = _make_ctx({"type": "win32", "mouse_method": 1})
         ctx_adb = _make_ctx({"type": "adb", "mouse_method": 0})
         argv = SimpleNamespace(
-            node_name="SecurityAgencyEnterCombat",
+            node_name="DailyPrepEnterCombat",
             box=(940, 520, 120, 40),
             custom_action_param="{}",
         )
@@ -339,7 +372,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
                 self.assertTrue(GuardedClickAction().run(ctx_window, argv))
                 # 3. Explicit custom_action_param duration override -> LongPress(220ms)
                 argv_custom_dur = SimpleNamespace(
-                    node_name="SecurityAgencyEnterCombat",
+                    node_name="DailyPrepEnterCombat",
                     box=(940, 520, 120, 40),
                     custom_action_param=json.dumps({"duration": 220}),
                 )
@@ -353,7 +386,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
         self.assertEqual(len(recorded_actions), 5)
         for idx in (0, 1):
             tap_name, tap_def = recorded_actions[idx]
-            self.assertEqual(tap_name, "SecurityAgencyEnterCombatGuardedTap")
+            self.assertEqual(tap_name, "DailyPrepEnterCombatGuardedTap")
             self.assertEqual(tap_def["action"], "LongPress")
             self.assertEqual(tap_def["duration"], WIN32_BG_CLICK_DURATION_MS)
             self.assertEqual(tap_def["target"], [1000, 540, 1, 1])
@@ -365,7 +398,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
 
         for idx in (3, 4):
             tap_name, tap_def = recorded_actions[idx]
-            self.assertEqual(tap_name, "SecurityAgencyEnterCombatGuardedTap")
+            self.assertEqual(tap_name, "DailyPrepEnterCombatGuardedTap")
             self.assertEqual(tap_def["action"], "Click")
             self.assertNotIn("duration", tap_def)
             self.assertEqual(tap_def["target"], [1000, 540, 1, 1])
@@ -389,7 +422,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
 
         recorded_actions.clear()
         argv_rect = SimpleNamespace(
-            node_name="SecurityAgencyLobbyClickTerminal",
+            node_name="DailyPrepLobbyClickTerminal",
             box=rect_arg,
             custom_action_param="null",
         )
@@ -402,7 +435,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
 
         self.assertTrue(ok_rect)
         self.assertEqual(len(recorded_actions), 1)
-        self.assertEqual(recorded_actions[0][0], "SecurityAgencyLobbyClickTerminalGuardedTap")
+        self.assertEqual(recorded_actions[0][0], "DailyPrepLobbyClickTerminalGuardedTap")
         self.assertEqual(recorded_actions[0][1]["action"], "LongPress")
         self.assertEqual(recorded_actions[0][1]["duration"], WIN32_BG_CLICK_DURATION_MS)
         self.assertEqual(recorded_actions[0][1]["target"], [1192, 408, 1, 1])
@@ -548,7 +581,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
     def test_run_controller_click_guarded_routes_by_controller_type(self) -> None:
         clear_recorded_controller_info()
         try:
-            # 1. Win32 background with run_action -> routes through run_guarded_click (LongPress + cursor pin)
+            # 1. Win32 background with run_action -> routes through run_guarded_click (LongPress + lock/pin)
             bg_actions: list[tuple[str, dict[str, object]]] = []
             ctx_bg = SimpleNamespace(
                 tasker=SimpleNamespace(
@@ -558,7 +591,7 @@ class InputGuardAndClarityRetryTest(unittest.TestCase):
                         post_click=lambda *_a: self.fail("should use run_guarded_click on win32 bg"),
                     ),
                 ),
-                run_action=lambda name, _b, _d, ov: bg_actions.append((name, ov[name])) or SimpleNamespace(succeeded=True),
+                run_action=lambda name, _b, _d, ov: bg_actions.append((name, ov[name])) or SimpleNamespace(success=True),
             )
             with patch("agent.utils.input_guard.wait_mouse_button_released", return_value=True):
                 self.assertTrue(run_controller_click_guarded(ctx_bg, 640, 360, tap_node="TradeTestTap"))

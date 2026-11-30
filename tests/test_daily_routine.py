@@ -502,12 +502,17 @@ class DailyRoutineLogicTest(unittest.TestCase):
         import agent.utils.input_guard as ig
 
         ran_actions: list[tuple[str, dict[str, object]]] = []
+
+        def fake_run_action(name, _box, _detail, override):
+            ran_actions.append((name, override[name]))
+            return SimpleNamespace(success=True)
+
         ctx = SimpleNamespace(
             tasker=SimpleNamespace(
                 stopping=False,
                 controller=SimpleNamespace(info={"type": "win32", "mouse_method": 256}),
             ),
-            run_action=lambda name, _box, _detail, override: ran_actions.append((name, override[name])),
+            run_action=fake_run_action,
         )
         ig.clear_recorded_controller_info()
         try:

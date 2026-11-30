@@ -17,6 +17,7 @@ from maa_resonance.logic.mainline_quest import (
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MAINLINE_PIPELINE_PATH = REPO_ROOT / "assets" / "resource" / "base" / "pipeline" / "mainline" / "mainline_advance.json"
+MAINLINE_TASK_PATH = REPO_ROOT / "assets" / "resource" / "tasks" / "MainlineAdvance.json"
 
 
 class MainlineQuestLogicTest(unittest.TestCase):
@@ -113,6 +114,35 @@ class MainlineQuestLogicTest(unittest.TestCase):
         self.assertEqual(defeat["expected"], ["作战失败", "挑战失败", "重新挑战"])
         self.assertEqual(defeat["action"], "StopTask")
         self.assertEqual(pipeline["MainlineInLobbyCheckByTemplate"]["threshold"], 0.88)
+        self.assertNotIn("MainlineBattleAutoOptMinCost", pipeline)
+
+    def test_mainline_task_manifest_is_experimental_adb_only_without_weighted(self) -> None:
+        manifest = json.loads(MAINLINE_TASK_PATH.read_text(encoding="utf-8"))
+        task = next(item for item in manifest["task"] if item["name"] == "MainlineAdvance")
+        self.assertEqual(task["controller"], ["ADB"])
+        self.assertEqual(task["group"], ["experimental"])
+        self.assertEqual(
+            task["option"],
+            [
+                "MainlineUseClarityMedicine",
+                "MainlineStoryChoice",
+                "MainlineFormationMode",
+                "MainlinePreferNativeAuto",
+                "MainlineLeaderSkill",
+            ],
+        )
+        self.assertEqual(
+            set(manifest["option"].keys()),
+            {
+                "MainlineUseClarityMedicine",
+                "MainlineClarityLimits",
+                "MainlineStoryChoice",
+                "MainlineFormationMode",
+                "MainlineFormationRoles",
+                "MainlinePreferNativeAuto",
+                "MainlineLeaderSkill",
+            },
+        )
 
 
 if __name__ == "__main__":

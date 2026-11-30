@@ -3,7 +3,7 @@
         "recognition": "DirectHit",
         "action": "DoNothing",
         "rate_limit": 900,
-        "timeout": 86400000,
+        "timeout": 60000,
         "next": [
             "[JumpBack]CommonNetworkPoorGuard",
             "MainlineStorySkip",
@@ -27,8 +27,8 @@
             "MainlineTravelRouteEventContinue",
             "MainlineTravelContinue",
             "MainlineTravelInProgress",
-            "MainlineMapGoDestination",
-            "MainlineMapAlreadyAtStation",
+            "MainlineMapUnverifiedPrompt",
+            "MainlineMapUnverifiedSelection",
             "MainlineMapFocusQuestStation",
             "MainlineInCityCheckByTemplate",
             "MainlineInCityCheckByOcr",
@@ -36,7 +36,7 @@
             "MainlineInLobbyCheckByTemplate"
         ],
         "on_error": [
-            "MainlineAdvanceLoop"
+            "MainlineAdvanceUnknownStop"
         ]
     },
     "MainlineStorySkip": {
@@ -110,12 +110,6 @@
             "prefer_leader_skill": true
         }
     },
-    "MainlineBattleAutoOptMinCost": {
-        "action": "DoNothing",
-        "attach": {
-            "min_cost_to_play": 2
-        }
-    },
     "MainlineBattleDefeatStop": {
         "recognition": "OCR",
         "expected": [
@@ -166,7 +160,7 @@
     "MainlineSettleNextTemplate": {
         "recognition": "TemplateMatch",
         "template": "fight/end_fight.png",
-        "threshold": 0.90,
+        "threshold": 0.9,
         "roi": [
             1060,
             520,
@@ -470,36 +464,7 @@
             "MainlineAdvanceLoop"
         ]
     },
-    "MainlineMapGoDestination": {
-        "recognition": "OCR",
-        "expected": [
-            "前往目的地"
-        ],
-        "roi": [
-            880,
-            590,
-            380,
-            120
-        ],
-        "action": "Custom",
-        "custom_action": "guarded_click",
-        "custom_action_param": {
-            "target": [
-                1080,
-                642,
-                1,
-                1
-            ]
-        },
-        "post_delay": 1200,
-        "next": [
-            "MainlineMapHighLevelWarn",
-            "MainlineMapWeeklyConfirm",
-            "MainlineMapDepartNow",
-            "MainlineAdvanceLoop"
-        ]
-    },
-    "MainlineMapHighLevelWarn": {
+    "MainlineMapHighLevelTitle": {
         "recognition": "OCR",
         "expected": [
             "目标站点任务难度较高"
@@ -510,25 +475,265 @@
             560,
             140
         ],
+        "action": "DoNothing"
+    },
+    "MainlineMapUnverifiedPrompt": {
+        "recognition": "Or",
+        "any_of": [
+            "MainlineMapHighLevelTitle",
+            "MainlineMapDepartNow"
+        ],
+        "action": "DoNothing",
+        "timeout": 5000,
+        "next": [
+            "MainlineMapCancelUnverifiedPrompt"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapCancelUnverifiedPrompt": {
+        "recognition": "And",
+        "all_of": [
+            "MainlineMapCancelButton",
+            "MainlineMapUnverifiedPrompt"
+        ],
+        "action": "Custom",
+        "custom_action": "guarded_click",
+        "post_delay": 350,
+        "timeout": 10000,
+        "next": [
+            "MainlineMapWaitPromptClosed"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapCancelButton": {
+        "recognition": "OCR",
+        "expected": [
+            "^\\s*(?:取消|暂不出发|返回)\\s*$"
+        ],
+        "roi": [
+            120,
+            350,
+            770,
+            285
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapWaitPromptClosed": {
+        "recognition": "Or",
+        "any_of": [
+            "MainlineMapUnverifiedPrompt"
+        ],
+        "action": "DoNothing",
+        "inverse": true,
+        "timeout": 8000,
+        "next": [
+            "MainlineMapUnverifiedSelection",
+            "MainlineMapFocusQuestStation"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapGoButton": {
+        "recognition": "OCR",
+        "expected": [
+            "前往目的地"
+        ],
+        "roi": [
+            880,
+            590,
+            380,
+            120
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapZeroDistance": {
+        "recognition": "OCR",
+        "expected": [
+            "^\\s*(?:路程\\s*[:：]\\s*)?0+(?:[.]0+)?\\s*[kK][mM]\\s*$"
+        ],
+        "roi": [
+            950,
+            100,
+            310,
+            90
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapPositiveDistance": {
+        "recognition": "OCR",
+        "expected": [
+            "^\\s*(?:路程\\s*[:：]\\s*)?(?:0*[1-9][0-9]*(?:[.][0-9]+)?|0+[.][0-9]*[1-9][0-9]*)\\s*[kK][mM]\\s*$"
+        ],
+        "roi": [
+            950,
+            100,
+            310,
+            90
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapSelectionVisible": {
+        "recognition": "Or",
+        "any_of": [
+            "MainlineMapGoButton",
+            "MainlineMapZeroDistance",
+            "MainlineMapPositiveDistance"
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapUnverifiedSelection": {
+        "recognition": "Custom",
+        "custom_recognition": "mainline_map_unobstructed",
+        "custom_recognition_param": {
+            "target": "MainlineMapSelectionVisible",
+            "blockers": [
+                "MainlineMapUnverifiedPrompt"
+            ]
+        },
         "action": "Custom",
         "custom_action": "guarded_click",
         "custom_action_param": {
             "target": [
-                585,
-                585,
+                80,
+                360,
                 1,
                 1
             ]
         },
-        "post_delay": 300,
+        "post_delay": 350,
+        "timeout": 10000,
         "next": [
-            "MainlineMapHighLevelConfirm"
+            "MainlineMapWaitSelectionClosed"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapWaitSelectionClosed": {
+        "recognition": "Or",
+        "any_of": [
+            "MainlineMapSelectionVisible"
+        ],
+        "action": "DoNothing",
+        "inverse": true,
+        "timeout": 8000,
+        "next": [
+            "MainlineMapFocusQuestStation"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapFocusLabel": {
+        "recognition": "OCR",
+        "expected": [
+            "导航至主线任务车站",
+            "主线任务车站"
+        ],
+        "roi": [
+            780,
+            560,
+            480,
+            150
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapFocusQuestStation": {
+        "recognition": "Custom",
+        "custom_recognition": "mainline_map_unobstructed",
+        "custom_recognition_param": {
+            "target": "MainlineMapFocusLabel",
+            "blockers": [
+                "MainlineMapSelectionVisible",
+                "MainlineMapUnverifiedPrompt"
+            ]
+        },
+        "action": "Custom",
+        "custom_action": "guarded_click",
+        "post_delay": 400,
+        "timeout": 12000,
+        "next": [
+            "MainlineMapAlreadyAtStation",
+            "MainlineMapGoDestination"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapAlreadyAtStation": {
+        "recognition": "Custom",
+        "custom_recognition": "mainline_map_unobstructed",
+        "custom_recognition_param": {
+            "target": "MainlineMapZeroDistance",
+            "blockers": [
+                "MainlineMapUnverifiedPrompt"
+            ]
+        },
+        "action": "DoNothing",
+        "next": [
+            "MainlineMapTapGoHome",
+            "MainlineMapTapGoHomeFallback"
+        ]
+    },
+    "MainlineMapRemoteDestination": {
+        "recognition": "And",
+        "all_of": [
+            "MainlineMapGoButton",
+            "MainlineMapPositiveDistance"
+        ],
+        "action": "DoNothing"
+    },
+    "MainlineMapGoDestination": {
+        "recognition": "Custom",
+        "custom_recognition": "mainline_map_unobstructed",
+        "custom_recognition_param": {
+            "target": "MainlineMapRemoteDestination",
+            "blockers": [
+                "MainlineMapUnverifiedPrompt"
+            ]
+        },
+        "action": "Custom",
+        "custom_action": "guarded_click",
+        "post_delay": 350,
+        "timeout": 18000,
+        "next": [
+            "MainlineMapHighLevelConfirm",
+            "MainlineMapDepartNow",
+            "MainlineTravelInProgress",
+            "MainlineTravelArrivedVisitPrompt"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
         ]
     },
     "MainlineMapHighLevelConfirm": {
+        "recognition": "And",
+        "all_of": [
+            "MainlineMapDifficultyConfirmButton",
+            "MainlineMapHighLevelTitle"
+        ],
+        "action": "Custom",
+        "custom_action": "guarded_click",
+        "post_delay": 350,
+        "timeout": 18000,
+        "next": [
+            "MainlineMapDepartNow",
+            "MainlineTravelInProgress",
+            "MainlineTravelArrivedVisitPrompt"
+        ],
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
+        ]
+    },
+    "MainlineMapDifficultyConfirmButton": {
         "recognition": "OCR",
         "expected": [
-            "确认"
+            "^\\s*(?:确认|确定)\\s*$"
         ],
         "roi": [
             650,
@@ -536,43 +741,13 @@
             610,
             120
         ],
-        "action": "Custom",
-        "custom_action": "guarded_click",
-        "post_delay": 3000,
-        "next": [
-            "MainlineAdvanceLoop"
-        ]
-    },
-    "MainlineMapWeeklyConfirm": {
-        "recognition": "OCR",
-        "expected": [
-            "本周不再提示",
-            "今日不再提示"
-        ],
-        "roi": [
-            760,
-            485,
-            460,
-            90
-        ],
-        "action": "Custom",
-        "custom_action": "guarded_click",
-        "custom_action_param": {
-            "target_offset": [
-                -70,
-                0
-            ]
-        },
-        "post_delay": 300,
-        "next": [
-            "MainlineMapDepartNow"
-        ]
+        "action": "DoNothing"
     },
     "MainlineMapDepartNow": {
         "recognition": "OCR",
         "expected": [
             "立即出发",
-            "出发"
+            "^\\s*出发\\s*$"
         ],
         "roi": [
             440,
@@ -588,32 +763,20 @@
                 0
             ]
         },
-        "post_delay": 3000,
+        "post_delay": 350,
+        "timeout": 18000,
         "next": [
-            "MainlineAdvanceLoop"
-        ]
-    },
-    "MainlineMapAlreadyAtStation": {
-        "recognition": "OCR",
-        "expected": [
-            "0km"
+            "MainlineTravelInProgress",
+            "MainlineTravelArrivedVisitPrompt"
         ],
-        "roi": [
-            950,
-            100,
-            310,
-            90
-        ],
-        "action": "DoNothing",
-        "next": [
-            "MainlineMapTapGoHome",
-            "MainlineMapTapGoHomeFallback"
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
         ]
     },
     "MainlineMapTapGoHome": {
         "recognition": "TemplateMatch",
         "template": "go_home.png",
-        "threshold": 0.80,
+        "threshold": 0.8,
         "roi": [
             120,
             0,
@@ -624,7 +787,12 @@
         "custom_action": "guarded_click",
         "post_delay": 900,
         "next": [
-            "MainlineAdvanceLoop"
+            "MainlineInLobbyCheckByOcr",
+            "MainlineInLobbyCheckByTemplate"
+        ],
+        "timeout": 12000,
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
         ]
     },
     "MainlineMapTapGoHomeFallback": {
@@ -641,32 +809,25 @@
         },
         "post_delay": 900,
         "next": [
-            "MainlineAdvanceLoop"
+            "MainlineInLobbyCheckByOcr",
+            "MainlineInLobbyCheckByTemplate"
+        ],
+        "timeout": 12000,
+        "on_error": [
+            "MainlineAdvanceUnknownStop"
         ]
     },
-    "MainlineMapFocusQuestStation": {
-        "recognition": "OCR",
-        "expected": [
-            "导航至主线任务车站",
-            "主线任务车站"
-        ],
-        "roi": [
-            780,
-            560,
-            480,
-            150
-        ],
+    "MainlineAdvanceUnknownStop": {
         "action": "Custom",
-        "custom_action": "guarded_click",
-        "post_delay": 900,
-        "next": [
-            "MainlineAdvanceLoop"
-        ]
+        "custom_action": "mainline_navigation_failed",
+        "focus": {
+            "Node.Action.Starting": "【主线自动推进】当前画面未能确认，已停止。请回到车站大厅或路线图后重新运行。"
+        }
     },
     "MainlineInCityCheckByTemplate": {
         "recognition": "TemplateMatch",
         "template": "fame.png",
-        "threshold": 0.80,
+        "threshold": 0.8,
         "roi": [
             25,
             634,
@@ -702,7 +863,7 @@
         "recognition": "Custom",
         "custom_recognition": "mainline_city_quest_target",
         "custom_recognition_param": {
-            "min_score": 0.70
+            "min_score": 0.7
         },
         "action": "Custom",
         "custom_action": "guarded_click",
@@ -716,7 +877,7 @@
         "action": "Custom",
         "custom_action": "mainline_city_sweep_and_tap_quest",
         "custom_action_param": {
-            "min_score": 0.70,
+            "min_score": 0.7,
             "retry_rounds": 1
         },
         "post_delay": 900,
@@ -877,7 +1038,7 @@
         "action": "Custom",
         "custom_action": "mainline_lobby_advance_action",
         "custom_action_param": {
-            "min_score": 0.70
+            "min_score": 0.7
         },
         "post_delay": 900,
         "next": [
@@ -897,7 +1058,7 @@
         "action": "Custom",
         "custom_action": "mainline_lobby_advance_action",
         "custom_action_param": {
-            "min_score": 0.70
+            "min_score": 0.7
         },
         "post_delay": 900,
         "next": [

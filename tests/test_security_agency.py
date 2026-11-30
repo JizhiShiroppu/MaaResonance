@@ -457,10 +457,11 @@ class SecurityAgencyLogicTest(unittest.TestCase):
                 self.assertEqual([c["name"] for c in opt_def["cases"]], ["Yes", "No"])
 
             play_mode_key = f"{prefix}BattlePlayMode" if f"{prefix}BattlePlayMode" in opt_defs else f"{prefix}PlayMode"
-            play_cases = {c["name"]: c for c in opt_defs[play_mode_key]["cases"]}
-            min_cost_key = f"{prefix}MinCost"
-            self.assertNotIn(min_cost_key, top_opts)
-            self.assertEqual(play_cases["Weighted"].get("option"), [min_cost_key])
+            if play_mode_key in opt_defs:
+                play_cases = {c["name"]: c for c in opt_defs[play_mode_key]["cases"]}
+                min_cost_key = f"{prefix}MinCost"
+                self.assertNotIn(min_cost_key, top_opts)
+                self.assertEqual(play_cases["Weighted"].get("option"), [min_cost_key])
 
             if task_name != "AutoBattle":
                 form_key = f"{prefix}FormationMode" if f"{prefix}FormationMode" in opt_defs else f"{prefix}Formation"

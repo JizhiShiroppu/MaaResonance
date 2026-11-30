@@ -60,7 +60,7 @@ class GuardedClickAction(CustomAction):
 
 @AgentServer.custom_action("guarded_swipe")
 class GuardedSwipeAction(CustomAction):
-    """Swipe action that protects Win32/ADB swipes with physical mouse release waiting."""
+    """Swipe action that protects Win32/ADB swipes by waiting for physical mouse release."""
 
     def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
         params = parse_action_param(getattr(argv, "custom_action_param", None))

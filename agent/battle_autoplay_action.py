@@ -97,7 +97,7 @@ def _build_weight_config(params: dict[str, Any]) -> CardWeightConfig:
         cost_preference=str(params.get("cost_preference") or "left_to_right"),
         min_cost_to_play=int(params.get("min_cost_to_play", 2) or 0),
         discard_when_stuck_at_cost=int(params.get("discard_when_stuck_at_cost", 10) or 10),
-        play_mode=str(params.get("play_mode") or "weighted").strip().lower(),
+        play_mode=str(params.get("play_mode") or "fast_rush").strip().lower(),
     )
 
 

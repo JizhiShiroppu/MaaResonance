@@ -2,26 +2,22 @@
     "task": [
         {
             "name": "MainlineAdvance",
-            "label": "主线自动推进",
+            "label": "主线自动推进（实验性）",
             "entry": "MainlineAdvanceLoop",
-            "description": "自动识别城内主线任务标记并点击左下角头像、在大厅进站或启程、在大地图点击导航至主线任务车站并前往目的地，并串联剧情跳过、自动编队、主线战斗与战后结算。",
+            "description": "实验性功能，仅支持安卓模拟器（ADB）：自动识别城内主线任务标记、进站或启程导航、串联剧情跳过、自动编队、主线战斗与战后结算。禁原生自动的关卡当前仅使用「快斩随机甩牌」兜底，不保证高难通关；识别到作战失败（作战失败/挑战失败/重新挑战）将自动停止任务；暂未覆盖制作类/非城市对话支线。",
             "group": [
-                "mainline"
+                "experimental"
             ],
             "resource": [
                 "official"
             ],
             "controller": [
-                "ADB",
-                "Win32",
-                "Win32BackgroundWindowPos",
-                "Win32BackgroundCursorPos"
+                "ADB"
             ],
             "option": [
                 "MainlineUseClarityMedicine",
                 "MainlineStoryChoice",
                 "MainlineFormationMode",
-                "MainlineBattlePlayMode",
                 "MainlinePreferNativeAuto",
                 "MainlineLeaderSkill"
             ]
@@ -31,7 +27,7 @@
         "MainlineUseClarityMedicine": {
             "type": "switch",
             "label": "使用体力药/桦石",
-            "description": "开启后才会显示下方使用次数。次数含义：-1 为无限制，0 为不使用，正数为本轮剩余可用次数；桦石最高 8 次。",
+            "description": "开启后可设置各类体力药和桦石的使用次数。每轮最多使用 8 次桦石。",
             "default_case": "No",
             "cases": [
                 {
@@ -58,7 +54,7 @@
         "MainlineClarityLimits": {
             "type": "input",
             "label": "主线体力药/桦石使用次数",
-            "description": "本轮任务每成功使用 1 次会扣减可用配额；-1 不限次，0 表示禁用该恢复手段。",
+            "description": "0 表示禁用，正数为本轮可用次数。填写 -1 时体力药不限次，桦石每轮最多使用 8 次。",
             "inputs": [
                 {
                     "name": "lollipop_use_limit",
@@ -90,7 +86,7 @@
                 {
                     "name": "huashi_use_limit",
                     "label": "桦石使用次数（最高 8）",
-                    "description": "-1 为无限制，0 为不使用，1-8 为本轮可用次数。",
+                    "description": "0 为不使用，1 到 8 为本轮可用次数，-1 按本轮上限 8 次执行。",
                     "default": "0",
                     "pipeline_type": "int",
                     "verify": "^(-1|[0-8])$",
@@ -177,6 +173,11 @@
                         "MainlineFormationEmpty": {
                             "enabled": true
                         },
+                        "MainlineFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": "MainlineFormationEmpty"
+                            }
+                        },
                         "MainlineFormationStrict": {
                             "enabled": false
                         }
@@ -194,6 +195,11 @@
                         },
                         "MainlineFormationStrict": {
                             "enabled": true
+                        },
+                        "MainlineFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": ""
+                            }
                         }
                     }
                 }
@@ -231,38 +237,6 @@
                     }
                 }
             }
-        },
-        "MainlineBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "MainlineBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "MainlineMinCost"
-                    ],
-                    "pipeline_override": {
-                        "MainlineBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
         },
         "MainlinePreferNativeAuto": {
             "type": "switch",
@@ -314,46 +288,6 @@
                         "MainlineBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "MainlineMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出（有牌即出）",
-                    "pipeline_override": {
-                        "MainlineBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "MainlineBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出（蓄费）",
-                    "pipeline_override": {
-                        "MainlineBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

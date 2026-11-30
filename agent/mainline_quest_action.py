@@ -7,11 +7,6 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 
-from agent.clarity_recovery_action import (
-    _CLARITY_USED_BY_TASK,
-    ClarityRecoveryAction,
-    MainlineClarityRecoverAction,
-)
 from agent.utils.action_helpers import ocr_roi, parse_action_param, swipe_points, tap_point
 from agent.utils.input_guard import safe_screencap, sleep_with_stop
 from agent.utils.network_guard import exit_on_network_restart
@@ -33,6 +28,28 @@ QUEST_ICON_TEMPLATE = "quest/active_quest_icon.png"
 
 def _parse_param(raw: Any) -> dict[str, Any]:
     return parse_action_param(raw)
+
+
+@AgentServer.custom_recognition("mainline_map_unobstructed")
+class MainlineMapUnobstructedRecognition(CustomRecognition):
+    """Check the target and its blocking panels against the same map frame."""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg):
+        params = _parse_param(argv.custom_recognition_param)
+        target = context.run_recognition(params["target"], argv.image)
+        if target is None or not target.hit:
+            return None
+        for name in params["blockers"]:
+            blocker = context.run_recognition(name, argv.image)
+            if blocker is None or blocker.hit:
+                return None
+        return target.box
+
+
+@AgentServer.custom_action("mainline_navigation_failed")
+class MainlineNavigationFailedAction(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        return False
 
 
 def _detect_quest_icon(
@@ -318,10 +335,7 @@ class MainlineLobbyAdvanceAction(CustomAction):
 
 
 __all__ = [
-    "ClarityRecoveryAction",
     "MainlineCityQuestTargetRecognition",
     "MainlineCitySweepAndTapQuestAction",
-    "MainlineClarityRecoverAction",
     "MainlineLobbyAdvanceAction",
-    "_CLARITY_USED_BY_TASK",
 ]

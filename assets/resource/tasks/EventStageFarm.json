@@ -203,7 +203,7 @@
         "EventStageClarityLimits": {
             "type": "input",
             "label": "活动刷关体力药/桦石使用次数",
-            "description": "-1 不限次，0 禁用，正数为本轮可用次数；桦石最高 8 次。",
+            "description": "0 表示禁用，正数为本轮可用次数。填写 -1 时体力药不限次，桦石每轮最多使用 8 次。",
             "inputs": [
                 {
                     "name": "lollipop_use_limit",
@@ -276,6 +276,11 @@
                         "EventStageFarmFormationEmpty": {
                             "enabled": true
                         },
+                        "EventStageFarmFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": "EventStageFarmFormationEmpty"
+                            }
+                        },
                         "EventStageFarmFormationStrict": {
                             "enabled": false
                         }
@@ -293,6 +298,11 @@
                         },
                         "EventStageFarmFormationStrict": {
                             "enabled": true
+                        },
+                        "EventStageFarmFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": ""
+                            }
                         }
                     }
                 }
@@ -329,38 +339,6 @@
                     }
                 }
             }
-        },
-        "EventStageBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "EventStageMinCost"
-                    ],
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
         },
         "EventStagePreferNativeAuto": {
             "type": "switch",
@@ -410,6 +388,38 @@
                         "EventStageFarmBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "EventStageBattlePlayMode": {
+            "type": "select",
+            "label": "手牌出牌模式",
+            "default_case": "FastRush",
+            "cases": [
+                {
+                    "name": "FastRush",
+                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
+                    "pipeline_override": {
+                        "EventStageFarmBattleAutoOptPlayMode": {
+                            "attach": {
+                                "play_mode": "fast_rush"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Weighted",
+                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
+                    "option": [
+                        "EventStageMinCost"
+                    ],
+                    "pipeline_override": {
+                        "EventStageFarmBattleAutoOptPlayMode": {
+                            "attach": {
+                                "play_mode": "weighted"
                             }
                         }
                     }

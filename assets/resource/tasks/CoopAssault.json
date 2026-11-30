@@ -250,6 +250,11 @@
                         "CoopAssaultFormationEmpty": {
                             "enabled": true
                         },
+                        "CoopAssaultFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": "CoopAssaultFormationEmpty"
+                            }
+                        },
                         "CoopAssaultFormationStrict": {
                             "enabled": false
                         }
@@ -267,6 +272,11 @@
                         },
                         "CoopAssaultFormationStrict": {
                             "enabled": true
+                        },
+                        "CoopAssaultFormationQuickSelect": {
+                            "attach": {
+                                "fill_empty_from": ""
+                            }
                         }
                     }
                 }
@@ -304,38 +314,6 @@
                     }
                 }
             }
-        },
-        "CoopBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "CoopAssaultBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "CoopMinCost"
-                    ],
-                    "pipeline_override": {
-                        "CoopAssaultBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
         },
         "CoopPreferNativeAuto": {
             "type": "switch",
@@ -385,6 +363,38 @@
                         "CoopAssaultBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "CoopBattlePlayMode": {
+            "type": "select",
+            "label": "手牌出牌模式",
+            "default_case": "FastRush",
+            "cases": [
+                {
+                    "name": "FastRush",
+                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
+                    "pipeline_override": {
+                        "CoopAssaultBattleAutoOptPlayMode": {
+                            "attach": {
+                                "play_mode": "fast_rush"
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Weighted",
+                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
+                    "option": [
+                        "CoopMinCost"
+                    ],
+                    "pipeline_override": {
+                        "CoopAssaultBattleAutoOptPlayMode": {
+                            "attach": {
+                                "play_mode": "weighted"
                             }
                         }
                     }

@@ -111,7 +111,7 @@ def swipe_points(
     node_suffix: str = "Swipe",
     wait_release: bool = True,
 ) -> bool:
-    """Swipe between logical points via guarded Win32/ADB swipe helper."""
+    """Swipe between logical points via guarded swipe helper."""
     return run_guarded_swipe(
         context,
         f"{node_name}{node_suffix}",

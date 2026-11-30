@@ -56,7 +56,6 @@ class PcTradeInterfaceTest(unittest.TestCase):
             "DailyRoutine",
             "PrisonPlanScan",
             "IslandPlanScan",
-            "MainlineAdvance",
             "AutoBattle",
             "AutoTeamFormation",
             "StorySkip",
@@ -68,7 +67,8 @@ class PcTradeInterfaceTest(unittest.TestCase):
             with self.subTest(controller=ctrl):
                 self.assertEqual(available[ctrl] & {manual, auto, launch}, {manual, auto})
                 self.assertEqual(available[ctrl], {manual, auto} | custom_pc_tasks)
-        self.assertTrue(({manual, auto, launch} | custom_pc_tasks) <= available["ADB"])
+                self.assertNotIn("MainlineAdvance", available[ctrl])
+        self.assertTrue(({manual, auto, launch, "MainlineAdvance"} | custom_pc_tasks) <= available["ADB"])
 
         presets = {p["name"]: [t for t in p["task"] if t["enabled"]] for p in interface["preset"]}
         pc = presets["pc-manual-business"]

@@ -1046,7 +1046,7 @@ class TradeRuntimeFixTest(unittest.TestCase):
                 )
             )
             recalculate = stack.enter_context(
-                patch.object(trade, "_manual_two_city_recalculate_after_product_scan", return_value=True)
+                patch.object(trade, "_manual_two_city_recalculate_at_station", return_value=True)
             )
             stack.enter_context(patch.object(trade, "_append_user_log"))
             stack.enter_context(patch.object(trade, "_json_payload"))
@@ -1063,7 +1063,7 @@ class TradeRuntimeFixTest(unittest.TestCase):
         )
         self.assertIn("岚心城", state["product_scan_completed_cities"])
         self.assertFalse(state["product_scan_retry_missing_trade_fields"]["needed"])
-        recalculate.assert_called_once_with("岚心城")
+        recalculate.assert_called_once_with("岚心城", reason="商品状态扫描")
 
     def test_cargo_load_ocr_excludes_haggle_and_retries_until_stable(self) -> None:
         compact_entries = [
@@ -1216,6 +1216,7 @@ class TradeRuntimeFixTest(unittest.TestCase):
         cases = [
             ("3+871950", None, (90, 950)),
             ("3+871950", 950, (90, 950)),
+            ("3+871950", 1950, (90, 1950)),
             ("3+241950", None, (27, 950)),
             ("7+117711300", None, (1184, 1300)),
             ("3+1111950", 950, (114, 950)),
@@ -1241,6 +1242,34 @@ class TradeRuntimeFixTest(unittest.TestCase):
             roi=trade.BUY_PAGE_CARGO_LOAD_PROBE_ROI,
         )
         self.assertEqual((explicit_wins["used"], explicit_wins["capacity"]), (111, 950))
+        self.assertIsNone(trade._manual_two_city_parse_buy_page_cargo_load(entry("3+1111950")))
+        self.assertIsNone(trade._manual_two_city_parse_buy_page_cargo_load(entry("1+11/1113UU")))
+
+    def test_buy_checks_reuse_confirmed_capacity_and_reject_conflicting_live_readings(self) -> None:
+        leg = {"goods": ["镍基高温合金"], "goods_detail": [{"name": "镍基高温合金", "num": 111}]}
+        state = {
+            "selected_buy_goods": leg["goods"],
+            "selected_buy_goods_actual_load": {"镍基高温合金": 111},
+            "buy_selection_last_cargo_load": {"used": 114, "capacity": 950},
+        }
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(trade, "_manual_two_city_state", return_value=state))
+            stack.enter_context(patch.object(trade, "_manual_two_city_active_leg", return_value=leg))
+            stack.enter_context(patch.object(trade, "_append_user_log"))
+            stack.enter_context(patch.object(trade, "_json_payload"))
+            stack.enter_context(patch.object(trade.time, "sleep"))
+            ocr = stack.enter_context(patch.object(trade, "_manual_two_city_ocr_entries"))
+            confirm = trade.ManualTwoCityBusinessConfirmBuySelectionAction()
+            verify = trade.ManualTwoCityBusinessVerifyCargoAfterBuyAction()
+            for raw, passed in [("3+1111950", True), ("3+150/1016", False)]:
+                with self.subTest(raw=raw):
+                    ocr.return_value = (True, [{"text": raw, "x": 1154, "y": 388}], [raw])
+                    self.assertEqual(confirm.run(None, None), passed)
+                    self.assertEqual(verify.run(None, None), passed)
+                    verified = state["buy_selection_verified_cargo_load"]
+                    self.assertEqual((verified["used"], verified["capacity"]), (114, 950))
+            ocr.return_value = (False, [], [])
+            self.assertTrue(verify.run(None, None))
 
     def test_select_buy_goods_handles_plus_misread_slash_and_capacity_mismatch_guard(self) -> None:
         leg = {
@@ -1266,6 +1295,8 @@ class TradeRuntimeFixTest(unittest.TestCase):
                 (True, [{"text": "3/950", "x": 1189, "y": 384, "w": 56, "h": 21}], ["3/950"]),
                 (True, [{"text": "3/950", "x": 1189, "y": 384, "w": 56, "h": 21}], ["3/950"]),
                 # After clicking 高导热陶瓷 ("3+871950" misread)
+                (True, [{"text": "12/1113", "x": 1160, "y": 384}], ["12/1113"]),
+                (True, [{"text": "12/1113", "x": 1160, "y": 384}], ["12/1113"]),
                 (True, [{"text": "3+871950", "x": 1160, "y": 384, "w": 84, "h": 22}], ["3+871950"]),
                 (True, [{"text": "3+871950", "x": 1160, "y": 384, "w": 84, "h": 22}], ["3+871950"]),
                 # After clicking 镍基高温合金 ("3+150/950")
@@ -1287,7 +1318,6 @@ class TradeRuntimeFixTest(unittest.TestCase):
             stack.enter_context(patch.object(trade, "_manual_two_city_ocr_entries", side_effect=lambda *_a, **_kw: next(ocr_sequence)))
             stack.enter_context(patch.object(trade, "_manual_two_city_product_locked_after_click", return_value=(False, [])))
             stack.enter_context(patch.object(trade, "_manual_two_city_update_product_status"))
-            stack.enter_context(patch.object(trade, "wait_mouse_button_released", return_value=True))
             stack.enter_context(patch.object(trade.time, "sleep"))
             stack.enter_context(patch.object(trade, "_append_user_log"))
             stack.enter_context(patch.object(trade, "_json_payload"))
@@ -1298,8 +1328,9 @@ class TradeRuntimeFixTest(unittest.TestCase):
         self.assertEqual(state_a["selected_buy_goods_actual_load"].get("高导热陶瓷"), 87)
         self.assertEqual(state_a["selected_buy_goods_actual_load"].get("镍基高温合金"), 63)
         self.assertEqual(state_a["buy_selection_no_delta_goods"], [])
+        self.assertEqual(context_a.tasker.controller.post_click.call_count, 2)
 
-        # Sequence B: capacity mismatch (before=1950 vs after=950) does not falsely trigger no_delta
+        # Sequence B: contradictory readings must not authorize a purchase.
         state_b = {"completed_rounds": 0, "active_leg_index": 0}
         single_leg = {
             "buy_city": "阿妮塔发射中心",
@@ -1321,23 +1352,25 @@ class TradeRuntimeFixTest(unittest.TestCase):
                 patch.object(
                     trade,
                     "_manual_two_city_probe_buy_page_cargo_load",
-                    side_effect=[
-                        ({"used": 387, "capacity": 1950, "ratio": 387 / 1950}, ["387/1950"]),
-                        ({"used": 153, "capacity": 950, "ratio": 153 / 950}, ["3+150/950"]),
-                    ],
+                    side_effect=[({"used": 387, "capacity": 1950}, ["387/1950"])]
+                    + [({"used": 153, "capacity": 950}, ["3+150/950"])] * 4,
                 )
             )
             stack.enter_context(patch.object(trade, "_manual_two_city_product_locked_after_click", return_value=(False, [])))
             stack.enter_context(patch.object(trade, "_manual_two_city_update_product_status"))
-            stack.enter_context(patch.object(trade, "wait_mouse_button_released", return_value=True))
             stack.enter_context(patch.object(trade.time, "sleep"))
             stack.enter_context(patch.object(trade, "_append_user_log"))
             stack.enter_context(patch.object(trade, "_json_payload"))
             ok_b = trade.ManualTwoCityBusinessSelectBuyGoodsAction().run(context_b, argv)
-
-        self.assertTrue(ok_b)
-        self.assertEqual(state_b["selected_buy_goods"], ["镍基高温合金"])
+            # The select node hands off to the confirmation guard, which stops the purchase.
+            self.assertTrue(ok_b)
+            self.assertFalse(trade.ManualTwoCityBusinessConfirmBuySelectionAction().run(context_b, argv))
+        self.assertEqual(state_b["selected_buy_goods"], [])
         self.assertEqual(state_b["buy_selection_no_delta_goods"], [])
+        self.assertEqual(state_b["selected_buy_goods_actual_load"], {})
+        last = state_b["buy_selection_last_cargo_load"]
+        self.assertEqual((last["used"], last["capacity"]), (387, 1950))
+        context_b.tasker.controller.post_click.assert_called_once()
 
     def test_open_buy_and_sell_page_retry_nodes_in_pipeline(self) -> None:
         pipeline_path = ROOT / "assets" / "resource" / "base" / "pipeline" / "business" / "trade" / "manual_two_city_business.json"

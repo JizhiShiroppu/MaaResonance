@@ -23,7 +23,7 @@ import auto_shop_action
 import battle_autoplay_action
 import calculation_recording_action
 import card_template_action
-import clarity_recovery_action
+from agent import clarity_recovery_action
 import coop_assault_action
 import daily_routine_action
 import event_stage_farm_action
