@@ -13,8 +13,10 @@ from maa_resonance.logic.calculation_recording import (
     CALC_HUB_LEFT_ENTER_FALLBACK,
     CALC_LEFT_SLOT_CENTERS_Y,
     count_lit_phase_segments,
+    detect_left_card_centers_y,
     did_stage_advance,
     find_calc_recording_hub_enter_point,
+    find_selected_left_card_y,
     find_selected_left_slot,
     find_start_button_box,
     is_boss_completed_100,
@@ -213,6 +215,39 @@ class CalculationRecordingLogicTest(unittest.TestCase):
         )
         self.assertEqual(find_selected_left_slot(frame_80), 1)
         self.assertEqual(find_selected_left_slot(frame_100), 0)
+
+    def test_dynamic_card_centers_selection_and_dark_art_teal_unlock(self) -> None:
+        # Synthetic frame without dark left screw-panel strip falls back to fixed slots.
+        synth = _make_calc_frame(selected_slot=2)
+        self.assertEqual(detect_left_card_centers_y(synth), CALC_LEFT_SLOT_CENTERS_Y)
+
+        # Simulate drifted dark cards + clipped sliver at bottom.
+        drifted = np.full((720, 1280, 3), 235, dtype=np.uint8)
+        card_spans = [(105, 205), (225, 330), (350, 455), (475, 565)]
+        for y1, y2 in card_spans:
+            drifted[y1:y2 + 1, 36:80] = (55, 50, 45)
+        # Clipped sliver (< 55px) must be ignored.
+        drifted[572:592, 36:80] = (55, 50, 45)
+
+        centers = detect_left_card_centers_y(drifted)
+        self.assertEqual(centers, (155, 278, 402, 520))
+
+        # Selection ticks centered at y=402 (slot 2).
+        drifted[394:410, 8:24] = (10, 10, 10)
+        drifted[394:410, 600:616] = (10, 10, 10)
+        sel_y = find_selected_left_card_y(drifted)
+        self.assertIsNotNone(sel_y)
+        self.assertLessEqual(abs(int(sel_y) - 402), 3)
+        self.assertEqual(find_selected_left_slot(drifted, centers), 2)
+
+        # Card 0: dark art occludes x=80..280, teal radar visible in x=280..355 -> unlocked.
+        drifted[115:195, 80:280] = (40, 40, 40)
+        drifted[115:195, 280:355] = (110, 130, 50)
+        self.assertTrue(is_left_slot_unlocked(drifted, centers[0]))
+
+        # Card 1: monochrome gray locked card -> False.
+        drifted[238:318, 80:355] = (120, 120, 120)
+        self.assertFalse(is_left_slot_unlocked(drifted, centers[1]))
 
     def test_stage_advance_and_boss_ranking(self) -> None:
         base = {
@@ -507,6 +542,172 @@ print("SUBPROCESS_OK")
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
         self.assertIn("SUBPROCESS_OK", proc.stdout)
+
+    def test_double_settle_rescan_on_empty_and_oscillation_recovery_in_isolated_subprocess(self) -> None:
+        script = f"""
+import sys
+from types import SimpleNamespace
+from unittest.mock import patch
+
+sys.path.insert(0, {str(ROOT)!r})
+sys.path.insert(0, {str(ROOT / 'agent')!r})
+
+import numpy as np
+import agent.calculation_recording_action as cra
+
+def make_frame(lit=1, selected=0, unlocked=(0, 1, 2, 3), is_100=False):
+    img = np.full((720, 1280, 3), 240, dtype=np.uint8)
+    img[100:660, 640:1250] = (30, 32, 34)
+    seg_w = (882.0 - 673.0) / 5.0
+    for i in range(5):
+        x1 = int(round(673.0 + i * seg_w + 2))
+        x2 = int(round(673.0 + (i + 1) * seg_w - 2))
+        img[286:294, x1:x2] = (210, 200, 60) if i < lit else (85, 85, 65)
+    for slot in unlocked:
+        cy = (162, 287, 412, 537)[slot]
+        img[cy-30:cy+30, 90:260] = (180, 175, 45)
+    if selected is not None:
+        cy = (162, 287, 412, 537)[selected]
+        img[cy-8:cy+8, 8:24] = (10, 10, 10)
+        img[cy-8:cy+8, 600:616] = (10, 10, 10)
+    if is_100:
+        img[202:232, 1042:1114] = (235, 235, 235)
+        img[618:692, 358:462] = (25, 30, 35)
+    else:
+        img[202:232, 1048:1111] = (235, 235, 235)
+    return img
+
+def snap_ocr(no, rec, pct, name, lv, total, more=False):
+    seq = [
+        [{{"text": f"{{no:02d}}", "box": [693, 131, 160, 149]}}],
+        [{{"text": rec}}],
+        [{{"text": pct}}],
+    ]
+    if pct == "100%" or pct == "80%":
+        seq.append([{{"text": "更多记录"}}] if more else [])
+    seq.extend([
+        [{{"text": name}}],
+        [{{"text": f"敌人等级：{{lv}}"}}],
+        [{{"text": f"{{total}}/185(11%)"}}],
+    ])
+    return seq
+
+cra._CALC_STATE_BY_TASK.clear()
+node_cfg = {{
+    "CalculationRecordingOptScope": {{"attach": {{"scope": "all_bosses"}}}},
+    "CalculationRecordingOptBossOrder": {{"attach": {{"boss_order": "lowest_level_first"}}}},
+    "CalculationRecordingOptMaxEnemyLevel": {{"attach": {{"max_enemy_level": 0, "use_custom_max_enemy_level": False}}}},
+    "CalculationRecordingOptRunMode": {{"attach": {{"run_mode": "unlimited"}}}},
+}}
+ctx = SimpleNamespace(
+    tasker=SimpleNamespace(stopping=False),
+    get_node_data=lambda n: node_cfg.get(n),
+)
+argv = SimpleNamespace(
+    node_name="CalculationRecordingNeedsAdvance",
+    task_detail=SimpleNamespace(task_id=4001),
+    custom_action_param={{}},
+    custom_recognition_param={{}},
+)
+state = cra._task_state(ctx, argv)
+
+# 1. Double settle clicks in one battle increment completed_runs only once; next EnterBattle resets run_counted.
+settle = cra.CalculationRecordingSettleNextAction()
+with patch.object(cra, "run_guarded_click", return_value=True):
+    settle.run(ctx, argv)
+    settle.run(ctx, argv)
+assert state["completed_runs"] == 1
+assert state["run_counted"] is True
+
+enter_act = cra.CalculationRecordingEnterBattleAction()
+f_base = make_frame(lit=2, selected=0, unlocked=(0, 1, 2, 3))
+enter_ocr = [
+    [{{"text": "79", "box": [1178, 23, 46, 28]}}],
+    *snap_ocr(18, "1/1", "80%", "混厄石芝", 82, 92),
+    [{{"text": "开始虚演刻录", "box": [820, 611, 174, 30]}}],
+]
+with (
+    patch.object(cra, "safe_screencap", return_value=f_base),
+    patch.object(cra, "ocr_roi", side_effect=lambda *_a, **_kw: enter_ocr.pop(0)),
+    patch.object(cra, "run_guarded_click", return_value=True),
+):
+    enter_act.run(ctx, argv)
+assert state["run_counted"] is False
+
+with patch.object(cra, "run_guarded_click", return_value=True):
+    settle.run(ctx, argv)
+assert state["completed_runs"] == 2
+
+# 2. Oscillation recovery in _locate_and_select_boss: 12 -> overshoot 14 -> nudge up + middle probe lands on 13.
+adv = cra.CalculationRecordingAdvanceAction()
+swipes = []
+f_12 = make_frame(lit=5, selected=3, unlocked=(0, 1, 2, 3))
+f_14 = make_frame(lit=3, selected=1, unlocked=(0, 1, 2, 3))
+f_13 = make_frame(lit=2, selected=1, unlocked=(0, 1, 2, 3))
+# Note: in f_14 selected=1 (boss 14) and diff=-1, est_slot=0; make slot 0 yield boss 11 (non-contiguous jump)
+# or simply make sel_slot=None on f_14 so it exercises the nudge+middle-probe path!
+f_14_nosel = make_frame(lit=3, selected=None, unlocked=(0, 1, 2, 3))
+osc_ocr = [
+    *snap_ocr(12, "1/1", "80%", "伐木重机", 76, 92),    # Init (12, sel=3)
+    *snap_ocr(14, "1/1", "40%", "Boss14", 58, 92),      # ProbeRead0 -> overshot to 14!
+    *snap_ocr(13, "1/1", "40%", "Boss13", 57, 92),      # ProbeRead1 -> nudge up + probe lands on 13!
+]
+with (
+    patch.object(cra, "safe_screencap", side_effect=[f_14_nosel, f_14_nosel, f_13, f_13]),
+    patch.object(cra, "sleep_with_stop", return_value=True),
+    patch.object(cra, "ocr_roi", side_effect=lambda *_a, **_kw: osc_ocr.pop(0)),
+    patch.object(cra, "tap_point", return_value=True),
+    patch.object(cra, "swipe_points", side_effect=lambda _c, _n, s, e, **_kw: swipes.append((s, e)) or True),
+):
+    _img, picked = adv._locate_and_select_boss(ctx, "Osc_", f_12, 13)
+assert picked is not None and picked["boss_no"] == 13
+assert osc_ocr == []
+assert swipes[0] == ((310, 420), (310, 290))  # CALC_LIST_NUDGE_DOWN
+assert swipes[1] == ((310, 290), (310, 420))  # CALC_LIST_NUDGE_UP
+
+# 3. Empty ranked list triggers a rescan before exiting and discovers missed Boss 19!
+state["pending_battle"] = None
+state["battle_settled"] = False
+state["catalog_scanned"] = True
+state["initial_boss_selected"] = True
+state["boss_catalog"] = {{
+    18: {{"boss_no": 18, "boss_name": "混厄石芝", "enemy_level": 82, "is_100": True}},
+}}
+state["excluded_bosses"] = {{18}}
+f_18_done = make_frame(lit=5, selected=2, unlocked=(0, 1, 2, 3), is_100=True)
+f_1_done = make_frame(lit=5, selected=0, unlocked=(0, 1), is_100=True)
+f_19_open = make_frame(lit=2, selected=1, unlocked=(0, 1))
+rescan_ocr = [
+    [{{"text": "79", "box": [1178, 23, 46, 28]}}],              # Ticket
+    *snap_ocr(18, "1/1", "100%", "混厄石芝", 82, 93, more=True), # Cur (100%)
+    *snap_ocr(18, "1/1", "100%", "混厄石芝", 82, 93, more=True), # Rescan TopCheck
+    *snap_ocr(1, "1/1", "100%", "Boss01", 65, 93, more=True),   # Rescan TopRead0 -> boss 1
+    [],                                                         # Rescan LeftP0
+    *snap_ocr(19, "1/1", "40%", "Boss19", 40, 93),              # Rescan P0S1 -> Boss 19 (slot 2 locked)
+    *snap_ocr(19, "1/1", "40%", "Boss19", 40, 93),              # _locate Init -> already on 19!
+]
+with (
+    patch.object(cra, "safe_screencap", side_effect=[f_18_done, f_1_done, f_1_done, f_19_open]),
+    patch.object(cra, "sleep_with_stop", return_value=True),
+    patch.object(cra, "ocr_roi", side_effect=lambda *_a, **_kw: rescan_ocr.pop(0)),
+    patch.object(cra, "tap_point", return_value=True),
+    patch.object(cra, "swipe_points", return_value=True),
+):
+    res_rec = adv.run(ctx, argv)
+assert res_rec.success is True, "Should have rescanned and selected Boss 19 instead of exiting early"
+assert state["active_target_boss"] == 19
+assert rescan_ocr == []
+print("SUBPROCESS_2_OK")
+"""
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
+        self.assertIn("SUBPROCESS_2_OK", proc.stdout)
 
 
 class CalculationRecordingPipelineIntegrityTest(unittest.TestCase):

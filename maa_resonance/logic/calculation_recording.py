@@ -13,9 +13,11 @@ CALC_LEFT_LIST_ROI: tuple[int, int, int, int] = (10, 95, 600, 515)
 CALC_LEFT_SLOT_CENTERS_Y: tuple[int, int, int, int] = (162, 287, 412, 537)
 CALC_LEFT_SLOT_TAP_X: int = 310
 
-CALC_LIST_SWIPE_DOWN: tuple[int, int, int, int] = (310, 480, 310, 220)
+CALC_LIST_SWIPE_DOWN: tuple[int, int, int, int] = (310, 475, 310, 225)
 CALC_LIST_SWIPE_UP: tuple[int, int, int, int] = (310, 220, 310, 480)
 CALC_LIST_NUDGE_UP: tuple[int, int, int, int] = (310, 290, 310, 420)
+CALC_LIST_NUDGE_DOWN: tuple[int, int, int, int] = (310, 420, 310, 290)
+CALC_LIST_FAST_SWIPE_UP: tuple[int, int, int, int] = (310, 150, 310, 560)
 
 CALC_BOSS_NO_ROI: tuple[int, int, int, int] = (675, 115, 200, 175)
 CALC_RECORD_PROGRESS_ROI: tuple[int, int, int, int] = (905, 125, 325, 65)
@@ -414,12 +416,56 @@ def is_boss_completed_100(
     return sig_ocr_100 or (sig_more_record and sig_white_span)
 
 
+def detect_left_card_centers_y(image: Any) -> tuple[int, ...]:
+    """Detect visible left Boss card vertical centers (720p logical Y), falling back to fixed slots."""
+    if not isinstance(image, np.ndarray) or image.ndim != 3:
+        return CALC_LEFT_SLOT_CENTERS_Y
+    h, w = image.shape[:2]
+    if h < 360 or w < 640 or image.shape[2] < 3:
+        return CALC_LEFT_SLOT_CENTERS_Y
+
+    sx = w / 1280.0
+    sy = h / 720.0
+    x1, x2 = max(0, int(round(36 * sx))), min(w, int(round(80 * sx)))
+    y1, y2 = max(0, int(round(96 * sy))), min(h, int(round(592 * sy)))
+    if x2 <= x1 or y2 <= y1:
+        return CALC_LEFT_SLOT_CENTERS_Y
+
+    strip = image[y1:y2, x1:x2]
+    row_dark = np.mean((strip[:, :, 0] < 140) & (strip[:, :, 1] < 140) & (strip[:, :, 2] < 140), axis=1)
+    min_h = max(25, int(round(55 * sy)))
+
+    runs: list[tuple[int, int]] = []
+    in_run = False
+    start = 0
+    for idx, val in enumerate(row_dark):
+        y_phys = y1 + idx
+        if val > 0.50 and not in_run:
+            in_run = True
+            start = y_phys
+        elif val <= 0.50 and in_run:
+            in_run = False
+            if y_phys - start >= min_h:
+                runs.append((start, y_phys - 1))
+    if in_run and (y2 - start) >= min_h:
+        runs.append((start, y2 - 1))
+
+    if not (1 <= len(runs) <= 5):
+        return CALC_LEFT_SLOT_CENTERS_Y
+
+    centers = tuple(
+        max(115, min(575, int(round(((r_start + r_end) / 2.0) / sy))))
+        for r_start, r_end in runs
+    )
+    return centers
+
+
 def is_left_slot_unlocked(
     image: Any,
     slot_cy: int,
     left_entries: list[dict[str, Any]] | None = None,
 ) -> bool:
-    """Return True when left Boss card at ``slot_cy`` is unlocked (cyan radar vs locked gray)."""
+    """Return True when left Boss card at ``slot_cy`` is unlocked (cyan/teal radar vs locked gray)."""
     if left_entries:
         for entry in left_entries:
             if not isinstance(entry, dict):
@@ -449,11 +495,30 @@ def is_left_slot_unlocked(
         np.sum((patch[:, :, 0] > 130) & (patch[:, :, 1] > 140) & (patch[:, :, 2] < 110))
     )
     thresh = max(50, int(round(500 * sx * sy)))
-    return cyan_cnt >= thresh
+    if cyan_cnt >= thresh:
+        return True
+
+    # Dark-art Boss cards (e.g. Boss 15) can occlude part of the bright cyan ring while retaining
+    # strong green-vs-red teal radar tint across the wider radar area; locked cards are monochrome gray.
+    wx2 = min(w, int(round(360 * sx)))
+    if wx2 > x1:
+        wide_patch = image[y1:y2, x1:wx2]
+        teal_cnt = int(
+            np.sum(
+                (wide_patch[:, :, 1].astype(np.int16) - wide_patch[:, :, 2].astype(np.int16) > 25)
+                & (wide_patch[:, :, 1] > 95)
+                & (wide_patch[:, :, 0] > 85)
+            )
+        )
+        teal_thresh = max(90, int(round(900 * sx * sy)))
+        if teal_cnt >= teal_thresh:
+            return True
+
+    return False
 
 
-def find_selected_left_slot(image: Any) -> int | None:
-    """Detect the active left slot index (0..3) via black outer selection ticks."""
+def find_selected_left_card_y(image: Any) -> int | None:
+    """Detect the active left card vertical center (720p logical Y) via black outer selection ticks."""
     if not isinstance(image, np.ndarray) or image.ndim != 3:
         return None
     h, w = image.shape[:2]
@@ -464,28 +529,49 @@ def find_selected_left_slot(image: Any) -> int | None:
     sy = h / 720.0
     lx1, lx2 = max(0, int(round(6 * sx))), min(w, int(round(26 * sx)))
     rx1, rx2 = max(0, int(round(598 * sx))), min(w, int(round(618 * sx)))
-    if lx2 <= lx1 or rx2 <= rx1:
+    y1, y2 = max(0, int(round(96 * sy))), min(h, int(round(592 * sy)))
+    if lx2 <= lx1 or rx2 <= rx1 or y2 <= y1:
         return None
 
+    win_h = max(8, int(round(20 * sy)))
+    if (y2 - y1) < win_h:
+        return None
+
+    left_strip = image[y1:y2, lx1:lx2]
+    right_strip = image[y1:y2, rx1:rx2]
+    l_dark = np.sum((left_strip[:, :, 0] < 35) & (left_strip[:, :, 1] < 35) & (left_strip[:, :, 2] < 35), axis=1)
+    r_dark = np.sum((right_strip[:, :, 0] < 35) & (right_strip[:, :, 1] < 35) & (right_strip[:, :, 2] < 35), axis=1)
+    both = np.minimum(l_dark, r_dark)
+
+    win_scores = np.convolve(both, np.ones(win_h, dtype=np.int32), mode="valid")
+    max_score = int(np.max(win_scores)) if len(win_scores) > 0 else 0
     thresh = max(10, int(round(40 * sx * sy)))
-    best_slot: int | None = None
-    best_score = 0
+    if max_score < thresh:
+        return None
 
-    for idx, cy in enumerate(CALC_LEFT_SLOT_CENTERS_Y):
-        y1 = max(0, int(round((cy - 10) * sy)))
-        y2 = min(h, int(round((cy + 10) * sy)))
-        if y2 <= y1:
-            continue
-        left_patch = image[y1:y2, lx1:lx2]
-        right_patch = image[y1:y2, rx1:rx2]
-        l_dark = int(np.sum((left_patch[:, :, 0] < 35) & (left_patch[:, :, 1] < 35) & (left_patch[:, :, 2] < 35)))
-        r_dark = int(np.sum((right_patch[:, :, 0] < 35) & (right_patch[:, :, 1] < 35) & (right_patch[:, :, 2] < 35)))
-        score = min(l_dark, r_dark)
-        if score >= thresh and score > best_score:
-            best_score = score
-            best_slot = idx
+    peak_indices = np.where(win_scores >= max_score * 0.98)[0]
+    best_start = float(peak_indices[0] + peak_indices[-1]) / 2.0
+    phys_cy = y1 + best_start + win_h / 2.0
+    return int(round(phys_cy / sy))
 
-    return best_slot
+
+def find_selected_left_slot(
+    image: Any,
+    slot_centers_y: tuple[int, ...] | list[int] | None = None,
+) -> int | None:
+    """Detect the active left slot index matching ``slot_centers_y`` via black outer selection ticks."""
+    sel_y = find_selected_left_card_y(image)
+    if sel_y is None:
+        return None
+
+    centers = tuple(int(c) for c in slot_centers_y) if slot_centers_y else CALC_LEFT_SLOT_CENTERS_Y
+    if not centers:
+        return None
+
+    best_idx = min(range(len(centers)), key=lambda idx: abs(sel_y - centers[idx]))
+    if abs(sel_y - centers[best_idx]) <= 45:
+        return best_idx
+    return None
 
 
 def did_stage_advance(before: dict[str, Any], after: dict[str, Any]) -> bool:

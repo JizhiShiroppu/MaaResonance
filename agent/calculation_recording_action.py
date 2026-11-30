@@ -21,6 +21,8 @@ from maa_resonance.logic.calculation_recording import (
     CALC_LEFT_LIST_ROI,
     CALC_LEFT_SLOT_CENTERS_Y,
     CALC_LEFT_SLOT_TAP_X,
+    CALC_LIST_FAST_SWIPE_UP,
+    CALC_LIST_NUDGE_DOWN,
     CALC_LIST_NUDGE_UP,
     CALC_LIST_SWIPE_DOWN,
     CALC_LIST_SWIPE_UP,
@@ -35,6 +37,7 @@ from maa_resonance.logic.calculation_recording import (
     CALC_TICKET_ROI,
     CALC_TOP_PROGRESS_ROI,
     count_lit_phase_segments,
+    detect_left_card_centers_y,
     did_stage_advance,
     find_calc_recording_hub_enter_point,
     find_popup_cancel_or_confirm_point,
@@ -85,6 +88,7 @@ def _task_state(context: Context, argv: Any) -> dict[str, Any]:
             "active_target_boss": None,
             "pending_battle": None,
             "battle_settled": False,
+            "run_counted": False,
         },
     )
 
@@ -357,6 +361,7 @@ class CalculationRecordingEnterBattleAction(CustomAction):
         _update_catalog(state.setdefault("boss_catalog", {}), snapshot)
         state["pending_battle"] = snapshot
         state["battle_settled"] = False
+        state["run_counted"] = False
 
         box = find_start_button_box(ocr_roi(context, img, f"{argv.node_name}Start", CALC_START_BTN_ROI))
         tx, ty = _box_center(box or getattr(argv, "box", None), CALC_START_BTN_FALLBACK)
@@ -402,9 +407,11 @@ class CalculationRecordingSettleNextAction(CustomAction):
             tx, ty = cx, cy
         ok = run_guarded_click(context, f"{argv.node_name}Guarded", tx, ty)
         if ok:
-            state["completed_runs"] = int(state["completed_runs"]) + 1
             state["battle_settled"] = True
-            print(f"[CalculationRecording] 本轮已完成第 {state['completed_runs']} 场结算。", flush=True)
+            if not state.get("run_counted"):
+                state["completed_runs"] = int(state["completed_runs"]) + 1
+                state["run_counted"] = True
+                print(f"[CalculationRecording] 本轮已完成第 {state['completed_runs']} 场结算。", flush=True)
         return CustomAction.RunResult(success=ok and not is_stopping(context))
 
 
@@ -432,14 +439,16 @@ class CalculationRecordingAdvanceAction(CustomAction):
 
     def _scroll_to_top(self, context: Context, prefix: str, image: Any) -> tuple[Any | None, dict[str, Any] | None]:
         cur_img = image
-        sel_slot = find_selected_left_slot(cur_img)
+        card_ys = detect_left_card_centers_y(cur_img)
+        sel_slot = find_selected_left_slot(cur_img, card_ys)
         snap = _read_current_boss_snapshot(context, cur_img, f"{prefix}TopCheck_")
         if sel_slot == 0 and snap.get("boss_no") == 1:
             return cur_img, snap
 
         prev_top_no: int | None = None
-        ux1, uy1, ux2, uy2 = CALC_LIST_SWIPE_UP
-        for step in range(8):
+        same_top_count = 0
+        ux1, uy1, ux2, uy2 = CALC_LIST_FAST_SWIPE_UP
+        for step in range(24):
             if not swipe_points(context, f"{prefix}Up{step}", (ux1, uy1), (ux2, uy2), duration=450, end_hold=250):
                 return None, None
             if not sleep_with_stop(context, 0.6):
@@ -447,7 +456,8 @@ class CalculationRecordingAdvanceAction(CustomAction):
             cur_img = safe_screencap(context)
             if cur_img is None:
                 return None, None
-            if not tap_point(context, f"{prefix}TopTap{step}", (CALC_LEFT_SLOT_TAP_X, CALC_LEFT_SLOT_CENTERS_Y[0])):
+            card_ys = detect_left_card_centers_y(cur_img)
+            if not tap_point(context, f"{prefix}TopTap{step}", (CALC_LEFT_SLOT_TAP_X, card_ys[0])):
                 return None, None
             if not sleep_with_stop(context, 0.55):
                 return None, None
@@ -459,11 +469,33 @@ class CalculationRecordingAdvanceAction(CustomAction):
             if top_no == 1:
                 return cur_img, snap
             if top_no is not None and prev_top_no is not None and top_no == prev_top_no:
-                return cur_img, snap
-            if top_no is not None:
+                same_top_count += 1
+                if same_top_count >= 2:
+                    return cur_img, snap
+            elif top_no is not None:
                 prev_top_no = top_no
+                same_top_count = 0
 
         return cur_img, snap
+
+    @staticmethod
+    def _has_locked_label_near(left_entries: list[dict[str, Any]] | None, slot_cy: int) -> bool:
+        for entry in left_entries or ():
+            if not isinstance(entry, dict):
+                continue
+            text = str(entry.get("text") or "").replace(" ", "")
+            if "前置关卡未完成" not in text and "未解锁" not in text:
+                continue
+            box = entry.get("box")
+            if isinstance(box, (list, tuple)) and len(box) >= 4:
+                cy = float(box[1]) + float(box[3]) / 2.0
+            elif all(k in entry for k in ("y", "h")):
+                cy = float(entry["y"]) + float(entry["h"]) / 2.0
+            else:
+                continue
+            if abs(cy - float(slot_cy)) <= 55:
+                return True
+        return False
 
     def _scan_all_unlocked_bosses(
         self,
@@ -480,14 +512,24 @@ class CalculationRecordingAdvanceAction(CustomAction):
         prev_page_nos: list[int] = []
         nudge_done_for_page = False
 
-        for page in range(15):
+        for page in range(25):
             if is_stopping(context):
                 return None
+            card_ys = detect_left_card_centers_y(cur_img)
             left_entries = ocr_roi(context, cur_img, f"{prefix}LeftP{page}", CALC_LEFT_LIST_ROI)
             page_nos: list[int] = []
             saw_locked = False
 
-            slot0_unlocked = is_left_slot_unlocked(cur_img, CALC_LEFT_SLOT_CENTERS_Y[0], left_entries)
+            slot0_cy = card_ys[0]
+            if (
+                page == 0
+                and first_top_snap is not None
+                and first_top_snap.get("boss_no") is not None
+                and not self._has_locked_label_near(left_entries, slot0_cy)
+            ):
+                slot0_unlocked = True
+            else:
+                slot0_unlocked = is_left_slot_unlocked(cur_img, slot0_cy, left_entries)
             if not slot0_unlocked:
                 break
 
@@ -495,7 +537,7 @@ class CalculationRecordingAdvanceAction(CustomAction):
             if page == 0 and first_top_snap is not None and first_top_snap.get("boss_no") is not None:
                 snap0 = first_top_snap
             else:
-                if not tap_point(context, f"{prefix}P{page}Tap0", (CALC_LEFT_SLOT_TAP_X, CALC_LEFT_SLOT_CENTERS_Y[0])):
+                if not tap_point(context, f"{prefix}P{page}Tap0", (CALC_LEFT_SLOT_TAP_X, slot0_cy)):
                     return None
                 if not sleep_with_stop(context, 0.55):
                     return None
@@ -531,9 +573,9 @@ class CalculationRecordingAdvanceAction(CustomAction):
             if no0 is not None and prev_page_nos and int(no0) in prev_page_nos:
                 overlap_base_idx = prev_page_nos.index(int(no0))
 
-            # Inspect slots 1..3.
-            for slot_idx in range(1, 4):
-                cy = CALC_LEFT_SLOT_CENTERS_Y[slot_idx]
+            # Inspect remaining visible slots on this page using detected card centers.
+            for slot_idx in range(1, len(card_ys)):
+                cy = card_ys[slot_idx]
                 if not is_left_slot_unlocked(cur_img, cy, left_entries):
                     saw_locked = True
                     break
@@ -593,13 +635,17 @@ class CalculationRecordingAdvanceAction(CustomAction):
 
         last_anchor_no: int | None = None
         same_anchor_count = 0
+        seen_nos: set[int] = set()
+        last_diff_sign: int | None = None
+        oscillating = False
 
-        for step in range(14):
+        for step in range(24):
             if is_stopping(context):
                 return None, None
-            sel_slot = find_selected_left_slot(cur_img)
+            card_ys = detect_left_card_centers_y(cur_img)
+            sel_slot = find_selected_left_slot(cur_img, card_ys)
             if cur_no is None:
-                if not tap_point(context, f"{prefix}AnchorTap{step}", (CALC_LEFT_SLOT_TAP_X, CALC_LEFT_SLOT_CENTERS_Y[0])):
+                if not tap_point(context, f"{prefix}AnchorTap{step}", (CALC_LEFT_SLOT_TAP_X, card_ys[0])):
                     return None, None
                 if not sleep_with_stop(context, 0.55):
                     return None, None
@@ -618,11 +664,11 @@ class CalculationRecordingAdvanceAction(CustomAction):
             diff = int(target_boss_no) - int(cur_no)
             if sel_slot is not None:
                 est_slot = sel_slot + diff
-                if 0 <= est_slot <= 3 and is_left_slot_unlocked(cur_img, CALC_LEFT_SLOT_CENTERS_Y[est_slot]):
+                if 0 <= est_slot < len(card_ys) and is_left_slot_unlocked(cur_img, card_ys[est_slot]):
                     if not tap_point(
                         context,
                         f"{prefix}DirectTap{step}",
-                        (CALC_LEFT_SLOT_TAP_X, CALC_LEFT_SLOT_CENTERS_Y[est_slot]),
+                        (CALC_LEFT_SLOT_TAP_X, card_ys[est_slot]),
                     ):
                         return None, None
                     if not sleep_with_stop(context, 0.55):
@@ -643,20 +689,59 @@ class CalculationRecordingAdvanceAction(CustomAction):
                 last_anchor_no = int(cur_no)
                 same_anchor_count = 0
 
-            # Too far up or down: swipe toward target.
-            use_small_up = diff < 0 and abs(diff) <= 2 and same_anchor_count == 0
-            if diff > 0:
-                sx1, sy1, sx2, sy2 = CALC_LIST_SWIPE_DOWN
-                dur = 450
-            elif use_small_up:
-                sx1, sy1, sx2, sy2 = CALC_LIST_NUDGE_UP
-                dur = 380
-            else:
-                sx1, sy1, sx2, sy2 = CALC_LIST_SWIPE_UP
-                dur = 450
-
             if same_anchor_count >= 2:
                 return cur_img, None
+
+            # When stalled close to target, probe visible candidate slots directly before giving up.
+            if same_anchor_count == 1 and abs(diff) <= 3:
+                probe_order = (
+                    range(sel_slot + 1, len(card_ys))
+                    if (sel_slot is not None and diff > 0)
+                    else (
+                        range(sel_slot - 1, -1, -1)
+                        if (sel_slot is not None and diff < 0)
+                        else range(len(card_ys))
+                    )
+                )
+                moved_closer = False
+                for cand_slot in probe_order:
+                    if not is_left_slot_unlocked(cur_img, card_ys[cand_slot]):
+                        continue
+                    if not tap_point(
+                        context,
+                        f"{prefix}NearTap{step}_{cand_slot}",
+                        (CALC_LEFT_SLOT_TAP_X, card_ys[cand_slot]),
+                    ):
+                        return None, None
+                    if not sleep_with_stop(context, 0.55):
+                        return None, None
+                    cur_img = safe_screencap(context)
+                    if cur_img is None:
+                        return None, None
+                    cur_snap = _read_current_boss_snapshot(context, cur_img, f"{prefix}NearRead{step}_{cand_slot}_")
+                    new_no = cur_snap.get("boss_no")
+                    if new_no is not None and int(new_no) == int(target_boss_no):
+                        return cur_img, cur_snap
+                    if new_no is not None and abs(int(target_boss_no) - int(new_no)) < abs(diff):
+                        cur_no = new_no
+                        moved_closer = True
+                        break
+                if moved_closer:
+                    continue
+
+            diff_sign = 1 if diff > 0 else -1
+            if (last_diff_sign is not None and diff_sign != last_diff_sign) or int(cur_no) in seen_nos:
+                oscillating = True
+            seen_nos.add(int(cur_no))
+            last_diff_sign = diff_sign
+
+            # Close or oscillating: use 1-card nudge and middle probe instead of full-page jumps.
+            use_small_step = (abs(diff) <= 2) or oscillating
+            if diff > 0:
+                sx1, sy1, sx2, sy2 = CALC_LIST_NUDGE_DOWN if use_small_step else CALC_LIST_SWIPE_DOWN
+            else:
+                sx1, sy1, sx2, sy2 = CALC_LIST_NUDGE_UP if use_small_step else CALC_LIST_SWIPE_UP
+            dur = 380 if use_small_step else 450
 
             if not swipe_points(context, f"{prefix}Swipe{step}", (sx1, sy1), (sx2, sy2), duration=dur, end_hold=250):
                 return None, None
@@ -666,11 +751,31 @@ class CalculationRecordingAdvanceAction(CustomAction):
             if cur_img is None:
                 return None, None
 
-            probe_slot = 3 if diff > 0 and is_left_slot_unlocked(cur_img, CALC_LEFT_SLOT_CENTERS_Y[3]) else 0
+            card_ys = detect_left_card_centers_y(cur_img)
+            if use_small_step:
+                pref_slot = (
+                    min(len(card_ys) - 1, max(0, len(card_ys) // 2))
+                    if diff > 0
+                    else min(len(card_ys) - 1, max(0, len(card_ys) // 2 - 1))
+                )
+                probe_slot = 0
+                for s_idx in range(pref_slot, -1, -1):
+                    if is_left_slot_unlocked(cur_img, card_ys[s_idx]):
+                        probe_slot = s_idx
+                        break
+            elif diff > 0:
+                probe_slot = 0
+                for s_idx in range(len(card_ys) - 1, -1, -1):
+                    if is_left_slot_unlocked(cur_img, card_ys[s_idx]):
+                        probe_slot = s_idx
+                        break
+            else:
+                probe_slot = 0
+
             if not tap_point(
                 context,
                 f"{prefix}ProbeTap{step}",
-                (CALC_LEFT_SLOT_TAP_X, CALC_LEFT_SLOT_CENTERS_Y[probe_slot]),
+                (CALC_LEFT_SLOT_TAP_X, card_ys[probe_slot]),
             ):
                 return None, None
             if not sleep_with_stop(context, 0.55):
@@ -700,6 +805,7 @@ class CalculationRecordingAdvanceAction(CustomAction):
         cur_snap = _read_current_boss_snapshot(context, cur_img, f"{prefix}Post_")
         state["pending_battle"] = None
         state["battle_settled"] = False
+        state["run_counted"] = False
 
         catalog: dict[int, dict[str, Any]] = state.setdefault("boss_catalog", {})
         excluded_bosses: set[int] = state["excluded_bosses"]
@@ -803,10 +909,12 @@ class CalculationRecordingAdvanceAction(CustomAction):
             return CustomAction.RunResult(success=True)
 
         cur_img = image
+        scanned_this_call = False
         if not state.get("catalog_scanned"):
             cur_img = self._scan_all_unlocked_bosses(context, f"{prefix}Scan_", cur_img, state)
             if cur_img is None or is_stopping(context):
                 return CustomAction.RunResult(success=False)
+            scanned_this_call = True
 
         for _attempt in range(2):
             ranked = rank_unfinished_bosses(
@@ -816,6 +924,12 @@ class CalculationRecordingAdvanceAction(CustomAction):
                 boss_order=boss_order,
             )
             if not ranked:
+                if not scanned_this_call:
+                    cur_img = self._scan_all_unlocked_bosses(context, f"{prefix}Rescan_", cur_img, state)
+                    if cur_img is None or is_stopping(context):
+                        return CustomAction.RunResult(success=False)
+                    scanned_this_call = True
+                    continue
                 break
 
             for idx, cand in enumerate(ranked):
@@ -862,9 +976,12 @@ class CalculationRecordingAdvanceAction(CustomAction):
                 return CustomAction.RunResult(success=True)
 
             # Re-scan once in case catalog changed externally and retry.
+            if scanned_this_call:
+                break
             cur_img = self._scan_all_unlocked_bosses(context, f"{prefix}Rescan_", cur_img, state)
-            if cur_img is None:
+            if cur_img is None or is_stopping(context):
                 return CustomAction.RunResult(success=False)
+            scanned_this_call = True
 
         print("[CalculationRecording] 所有符合条件的已解锁 Boss 均已推完或跳过，任务完成！", flush=True)
         return CustomAction.RunResult(success=False)
