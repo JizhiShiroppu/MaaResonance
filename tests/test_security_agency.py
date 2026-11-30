@@ -5,16 +5,34 @@ from pathlib import Path
 import re
 import unittest
 
+import numpy as np
+
 from maa_resonance.logic.security_agency import (
+    SECURITY_BOUNTY_CITIES,
+    SECURITY_BOUNTY_REWARD_SLOT_XS,
+    bounty_priority_key,
+    canonicalize_bounty_city_name,
+    detect_bounty_arrestable,
+    detect_bounty_has_fuming_medal,
+    detect_bounty_stars,
+    detect_selected_city_card,
     find_start_combat_box,
     find_terminal_security_agency_go_point,
     has_remote_security_hub,
     has_security_agency_title,
+    is_bounty_tab_active,
+    matches_bounty_filter,
+    parse_arrest_owned_count,
+    parse_bounty_count,
+    parse_bounty_enemy_level,
+    parse_bounty_slots,
+    parse_clarity_current,
     parse_expulsion_progress,
     parse_remote_city_cards,
     parse_reputation_level,
     parse_reputation_progress,
     parse_tab_progress_candidates,
+    resolve_bounty_city_allowlist,
     select_unfinished_remote_cities,
     select_unfinished_tab_candidates,
     should_stop_for_reputation,
@@ -272,8 +290,49 @@ class SecurityAgencyLogicTest(unittest.TestCase):
 
         self.assertIn("resource/tasks/SecurityAgency.json", iface_cfg["import"])
         preset_names = {p["name"] for p in iface_cfg["preset"]}
+        self.assertIn("security-agency-bounty", preset_names)
         self.assertIn("security-agency-remote", preset_names)
         self.assertIn("security-agency", preset_names)
+
+        # DailyBounty loop ordering & safe DoNothing exits so daily-all-in-one continues cleanly.
+        self.assertLess(
+            loop_next.index("SecurityAgencyBountyDoneCheck"),
+            loop_next.index("SecurityAgencyStorySkip"),
+        )
+        self.assertLess(
+            loop_next.index("SecurityAgencyBountyClarityStopCheck"),
+            loop_next.index("SecurityAgencyClarityDisabledStop"),
+        )
+        self.assertLess(
+            loop_next.index("SecurityAgencyBountyClarityStopCheck"),
+            loop_next.index("SecurityAgencyClarityLowPrompt"),
+        )
+        self.assertLess(
+            loop_next.index("SecurityAgencySettleArrest"),
+            loop_next.index("SecurityAgencySettleNextTemplate"),
+        )
+        self.assertLess(
+            loop_next.index("SecurityAgencySettleArrest"),
+            loop_next.index("SecurityAgencySettleVictoryTap"),
+        )
+        self.assertLess(
+            loop_next.index("SecurityAgencyBountyStep"),
+            loop_next.index("SecurityAgencyTerminalEnter"),
+        )
+        self.assertEqual(pipeline["SecurityAgencyComplete"]["action"], "DoNothing")
+        self.assertEqual(
+            pipeline["SecurityAgencyClarityRecovery"]["on_error"],
+            ["SecurityAgencyBountyClarityExhausted"],
+        )
+
+        run_mode_cases = {c["name"]: c for c in task_cfg["option"]["SecurityRunMode"]["cases"]}
+        self.assertEqual(task_cfg["option"]["SecurityRunMode"]["default_case"], "DailyBounty")
+        self.assertTrue(run_mode_cases["DailyBounty"]["pipeline_override"]["SecurityAgencyBountyStep"]["enabled"])
+        self.assertFalse(run_mode_cases["DailyBounty"]["pipeline_override"]["SecurityAgencyEnterCombat"]["enabled"])
+        self.assertFalse(run_mode_cases["RemoteExpulsion"]["pipeline_override"]["SecurityAgencyBountyStep"]["enabled"])
+        self.assertTrue(run_mode_cases["RemoteExpulsion"]["pipeline_override"]["SecurityAgencyRemoteAdvance"]["enabled"])
+        self.assertFalse(run_mode_cases["LocalReputation"]["pipeline_override"]["SecurityAgencyBountyStep"]["enabled"])
+        self.assertTrue(run_mode_cases["LocalReputation"]["pipeline_override"]["SecurityAgencyReputationStop"]["enabled"])
 
         # SecurityAgency UI clicks must go through guarded_click for Win32 background protection.
         for click_node in (
@@ -472,6 +531,113 @@ class SecurityAgencyLogicTest(unittest.TestCase):
                 self.assertIn(roles_key, form_cases["EmptyOnly"].get("option") or ())
                 self.assertIn(roles_key, form_cases["Strict"].get("option") or ())
                 self.assertEqual(opt_defs[roles_key]["inputs"][0]["default"], "")
+
+    def test_bounty_ocr_parsers_and_filters(self) -> None:
+        self.assertEqual(canonicalize_bounty_city_name("7号自由港 "), "7号自由港")
+        self.assertEqual(canonicalize_bounty_city_name("澄明数据中心"), "澄明数据中心")
+        self.assertEqual(canonicalize_bounty_city_name("修格里"), "修格里城")
+        self.assertEqual(len(SECURITY_BOUNTY_CITIES), 8)
+
+        self.assertEqual(parse_bounty_count([{"text": "悬赏数量"}, {"text": "2/3"}]), (2, 3))
+        self.assertEqual(parse_bounty_count([{"text": "O/3"}]), (0, 3))
+        self.assertIsNone(parse_bounty_count([{"text": "悬赏数量"}]))
+
+        self.assertEqual(parse_clarity_current([{"text": "82/294+"}]), 82)
+        self.assertEqual(parse_clarity_current([{"text": "15/294"}]), 15)
+        self.assertIsNone(parse_clarity_current([{"text": "2/3"}]))
+
+        self.assertEqual(parse_bounty_enemy_level([{"text": "敌方等级：69"}]), 69)
+        self.assertEqual(parse_bounty_enemy_level([{"text": "敌方等级"}, {"text": "47"}]), 47)
+        self.assertIsNone(parse_bounty_enemy_level([{"text": "前往作战"}]))
+
+        self.assertEqual(parse_arrest_owned_count([{"text": "289"}]), 289)
+        self.assertEqual(parse_arrest_owned_count([{"text": "O"}]), 0)
+
+        slots = parse_bounty_slots([
+            {"text": "保护设备", "box": [1095, 108, 150, 32]},
+            {"text": "防燃防爆", "box": [1095, 174, 150, 32]},
+            {"text": "+ 追加悬赏", "box": [1095, 240, 150, 32]},
+        ])
+        self.assertEqual([s["title"] for s in slots], ["保护设备", "防燃防爆"])
+        self.assertEqual(slots[0]["tap_point"][0], 1170)
+
+        self.assertTrue(matches_bounty_filter(filter_mode="boss_only", stars=3, has_fuming_medal=True))
+        self.assertFalse(matches_bounty_filter(filter_mode="boss_only", stars=4, has_fuming_medal=False))
+        self.assertFalse(matches_bounty_filter(filter_mode="boss_45", stars=3, has_fuming_medal=True))
+        self.assertTrue(matches_bounty_filter(filter_mode="boss_45", stars=4, has_fuming_medal=True))
+        self.assertTrue(matches_bounty_filter(filter_mode="star_5", stars=5, has_fuming_medal=False))
+        self.assertFalse(matches_bounty_filter(filter_mode="star_45", stars=3, has_fuming_medal=True))
+        self.assertTrue(matches_bounty_filter(filter_mode="all", stars=2, has_fuming_medal=False))
+        self.assertFalse(
+            matches_bounty_filter(
+                filter_mode="boss_only",
+                stars=5,
+                has_fuming_medal=True,
+                enemy_level=74,
+                max_enemy_level=60,
+            )
+        )
+        self.assertFalse(
+            matches_bounty_filter(
+                filter_mode="boss_only",
+                stars=5,
+                has_fuming_medal=True,
+                city_name="岚心城",
+                allowed_cities={"修格里城", "曼德矿场"},
+            )
+        )
+
+        items = [
+            {"city": "修格里城", "stars": 3, "has_fuming_medal": True, "city_index": 0, "slot_index": 0},
+            {"city": "海角城", "stars": 4, "has_fuming_medal": False, "city_index": 4, "slot_index": 0},
+            {"city": "7号自由港", "stars": 5, "has_fuming_medal": True, "city_index": 2, "slot_index": 2},
+        ]
+        items.sort(key=bounty_priority_key)
+        self.assertEqual([i["city"] for i in items], ["7号自由港", "修格里城", "海角城"])
+
+        self.assertEqual(resolve_bounty_city_allowlist({}), set())
+        self.assertEqual(
+            resolve_bounty_city_allowlist({"bounty_cities_configured": True, "city_pick_03": "7号自由港"}),
+            {"7号自由港"},
+        )
+        self.assertEqual(resolve_bounty_city_allowlist({"bounty_cities_configured": True}), set())
+
+    def test_bounty_bgr_pixel_detectors(self) -> None:
+        img = np.full((720, 1280, 3), 30, dtype=np.uint8)
+        # Active bounty tab on bottom left
+        img[655:695, 265:415] = (240, 240, 240)
+        img[655:695, 75:225] = (80, 40, 20)
+        self.assertTrue(is_bounty_tab_active(img))
+
+        # 5-star gold header + 5 black stars (each 14px wide separated by 8px)
+        img[100:136, 680:1060] = (0, 183, 253)  # BGR gold
+        for idx in range(5):
+            x0 = 920 + idx * 22
+            img[108:128, x0:x0 + 14] = (15, 15, 15)
+        self.assertEqual(detect_bounty_stars(img), 5)
+
+        # No medal yet
+        self.assertFalse(detect_bounty_has_fuming_medal(img))
+        # Paint royal blue ribbon (BGR: B=155, G=75, R=42) + SR purple bottom bar (BGR: B=210, G=70, R=160) in slot 2
+        sx = SECURITY_BOUNTY_REWARD_SLOT_XS[2]
+        img[460:472, sx + 18:sx + 56] = (155, 75, 42)
+        img[531:539, sx + 12:sx + 66] = (210, 70, 160)
+        self.assertTrue(detect_bounty_has_fuming_medal(img))
+
+        # Arrestable badge vivid blue (BGR: B=220, G=120, R=30)
+        self.assertFalse(detect_bounty_arrestable(img))
+        img[570:615, 550:595] = (220, 120, 30)
+        self.assertTrue(detect_bounty_arrestable(img))
+
+        # Selected city yellow arrow in BGR (B=20, G=220, R=250)
+        img[240:300, 436:458] = (20, 220, 250)
+        cards = [
+            {"city_name": "修格里城", "center_y": 150},
+            {"city_name": "曼德矿场", "center_y": 270},
+        ]
+        selected = detect_selected_city_card(img, cards)
+        self.assertIsNotNone(selected)
+        self.assertEqual(selected["city_name"], "曼德矿场")
 
 
 if __name__ == "__main__":

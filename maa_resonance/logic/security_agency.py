@@ -4,6 +4,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
+
 # 1280x720 ROIs verified against real Security Agency screenshots.
 SECURITY_REPUTATION_ROI: tuple[int, int, int, int] = (60, 635, 390, 65)
 SECURITY_TITLE_ROI: tuple[int, int, int, int] = (140, 520, 210, 110)
@@ -347,3 +352,399 @@ def find_terminal_security_agency_go_point(entries: list[dict[str, Any]]) -> tup
         ty = int(round(tbox[1] + tbox[3] / 2.0))
         return (tx, min(680, ty + 85))
     return None
+
+
+# ---------------------------------------------------------------------------
+# Daily Bounty (城市悬赏任务) constants & pure logic helpers (1280x720, BGR)
+# ---------------------------------------------------------------------------
+
+SECURITY_EXPULSION_TAB_POINT: tuple[int, int] = (154, 670)
+SECURITY_BOUNTY_TAB_POINT: tuple[int, int] = (340, 670)
+
+SECURITY_BOUNTY_COUNT_ROI: tuple[int, int, int, int] = (860, 12, 230, 52)
+SECURITY_BOUNTY_CLARITY_ROI: tuple[int, int, int, int] = (1115, 12, 160, 52)
+SECURITY_BOUNTY_HEADER_ROI: tuple[int, int, int, int] = (485, 88, 590, 58)
+SECURITY_BOUNTY_HEADER_COLOR_ROI: tuple[int, int, int, int] = (680, 100, 160, 35)
+SECURITY_BOUNTY_STARS_ROI: tuple[int, int, int, int] = (912, 102, 146, 34)
+SECURITY_BOUNTY_REWARD_SLOT_XS: tuple[int, ...] = (498, 588, 678, 768, 858, 948)
+SECURITY_BOUNTY_ENEMY_LEVEL_ROI: tuple[int, int, int, int] = (685, 550, 210, 34)
+SECURITY_BOUNTY_FIGHT_BTN_ROI: tuple[int, int, int, int] = (660, 570, 260, 80)
+SECURITY_BOUNTY_FIGHT_BTN_FALLBACK: tuple[int, int] = (790, 610)
+SECURITY_BOUNTY_ARREST_BADGE_ROI: tuple[int, int, int, int] = (535, 560, 80, 70)
+SECURITY_BOUNTY_SLOTS_ROI: tuple[int, int, int, int] = (1082, 85, 185, 540)
+
+SECURITY_SETTLE_ARREST_BTN_ROI: tuple[int, int, int, int] = (980, 335, 290, 75)
+SECURITY_SETTLE_VICTORY_ROI: tuple[int, int, int, int] = (40, 400, 360, 120)
+SECURITY_SETTLE_NEXT_ROI: tuple[int, int, int, int] = (1040, 500, 240, 220)
+SECURITY_ARREST_MODAL_TEXT_ROI: tuple[int, int, int, int] = (420, 420, 460, 55)
+SECURITY_ARREST_MODAL_OWNED_ROI: tuple[int, int, int, int] = (575, 200, 130, 130)
+SECURITY_ARREST_MAX_POINT: tuple[int, int] = (898, 378)
+SECURITY_ARREST_CANCEL_POINT: tuple[int, int] = (320, 535)
+SECURITY_ARREST_CONFIRM_POINT: tuple[int, int] = (960, 535)
+SECURITY_ARREST_DISMISS_POINT: tuple[int, int] = (640, 660)
+
+SECURITY_BOUNTY_CITIES: tuple[str, ...] = (
+    "修格里城",
+    "曼德矿场",
+    "7号自由港",
+    "澄明数据中心",
+    "海角城",
+    "阿妮塔发射中心",
+    "贡露城",
+    "岚心城",
+)
+
+_CITY_ALIASES: tuple[tuple[str, str], ...] = (
+    ("修格里", "修格里城"),
+    ("曼德", "曼德矿场"),
+    ("自由港", "7号自由港"),
+    ("7号", "7号自由港"),
+    ("澄明", "澄明数据中心"),
+    ("数据中心", "澄明数据中心"),
+    ("海角", "海角城"),
+    ("阿妮塔", "阿妮塔发射中心"),
+    ("发射中心", "阿妮塔发射中心"),
+    ("贡露", "贡露城"),
+    ("岚心", "岚心城"),
+)
+
+
+def canonicalize_bounty_city_name(raw_name: str) -> str:
+    """Normalize OCR city variants to one of the 8 canonical city names when possible."""
+    cleaned = re.sub(r"[\s·•.,，。!！?？:：;；\-_/|<>《》【】\[\]()（）]+", "", str(raw_name or ""))
+    if not cleaned:
+        return ""
+    for city in SECURITY_BOUNTY_CITIES:
+        if cleaned == city:
+            return city
+    for kw, city in _CITY_ALIASES:
+        if kw in cleaned:
+            return city
+    return cleaned
+
+
+def parse_bounty_count(entries: list[dict[str, Any]]) -> tuple[int, int] | None:
+    """Parse ``悬赏数量 X/Y`` -> ``(X, Y)`` from top-right OCR entries."""
+    ordered = _sorted_entries(entries)
+    texts = [str(e.get("text") or "").strip() for e in ordered if str(e.get("text") or "").strip()]
+    candidates = list(texts)
+    if len(texts) > 1:
+        candidates.append(" ".join(texts))
+
+    for text in candidates:
+        cleaned = text.translate(_DIGIT_CONFUSIONS)
+        match = re.search(r"(\d{1,2})\s*/\s*(\d{1,2})", cleaned)
+        if match:
+            cur = int(match.group(1))
+            total = int(match.group(2))
+            if total > 0 and 0 <= cur <= total:
+                return (cur, total)
+    return None
+
+
+def parse_clarity_current(entries: list[dict[str, Any]]) -> int | None:
+    """Parse current clarity ``X`` from ``X/Y+`` in top-right clarity ROI."""
+    ordered = _sorted_entries(entries)
+    texts = [str(e.get("text") or "").strip() for e in ordered if str(e.get("text") or "").strip()]
+    candidates = list(texts)
+    if len(texts) > 1:
+        candidates.append(" ".join(texts))
+
+    for text in candidates:
+        cleaned = text.translate(_DIGIT_CONFUSIONS)
+        match = re.search(r"(\d{1,4})\s*/\s*(\d{2,4})", cleaned)
+        if match:
+            cur = int(match.group(1))
+            cap = int(match.group(2))
+            if cap >= 20 and 0 <= cur <= 9999:
+                return cur
+    return None
+
+
+def parse_bounty_enemy_level(entries: list[dict[str, Any]]) -> int | None:
+    """Parse enemy level integer from ``敌方等级：69`` OCR entries."""
+    ordered = _sorted_entries(entries)
+    texts = [str(e.get("text") or "").strip() for e in ordered if str(e.get("text") or "").strip()]
+    candidates = list(texts)
+    if len(texts) > 1:
+        candidates.append("".join(texts))
+
+    for text in candidates:
+        cleaned = text.translate(_DIGIT_CONFUSIONS)
+        match = re.search(r"敌方等级\s*[:：]?\s*(\d{1,3})", cleaned)
+        if match:
+            lvl = int(match.group(1))
+            if 1 <= lvl <= 200:
+                return lvl
+    for text in texts:
+        cleaned = text.translate(_DIGIT_CONFUSIONS)
+        match = re.fullmatch(r"(\d{1,3})", cleaned)
+        if match:
+            lvl = int(match.group(1))
+            if 1 <= lvl <= 200:
+                return lvl
+    return None
+
+
+def parse_bounty_slots(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Extract clickable right-side bounty slots above ``+ 追加悬赏``."""
+    slots: list[dict[str, Any]] = []
+    sorted_items = _sorted_entries(entries)
+    add_btn_y: int | None = None
+    for entry in sorted_items:
+        text = str(entry.get("text") or "").replace(" ", "")
+        box = _entry_box(entry)
+        if box is None or not text:
+            continue
+        if "追加悬赏" in text or text.startswith("+追加"):
+            add_btn_y = int(round(box[1] + box[3] / 2.0))
+            break
+
+    for entry in sorted_items:
+        text = str(entry.get("text") or "").strip()
+        box = _entry_box(entry)
+        if not text or box is None:
+            continue
+        compact = text.replace(" ", "")
+        if "追加悬赏" in compact or compact in {"+", "十"}:
+            continue
+        cy = int(round(box[1] + box[3] / 2.0))
+        if add_btn_y is not None and cy >= add_btn_y - 18:
+            continue
+        if not (90 <= cy <= 560):
+            continue
+        if slots and abs(cy - int(slots[-1]["center_y"])) <= 22:
+            continue
+        slots.append(
+            {
+                "title": text,
+                "box": box,
+                "center_y": cy,
+                "tap_point": (1170, cy),
+            }
+        )
+    return slots
+
+
+def _crop_roi(image_bgr: Any, roi: tuple[int, int, int, int]) -> Any:
+    if np is None or image_bgr is None or not hasattr(image_bgr, "shape"):
+        return None
+    if len(image_bgr.shape) < 3:
+        return None
+    h, w = image_bgr.shape[:2]
+    x, y, rw, rh = roi
+    x0 = max(0, min(w, int(x)))
+    y0 = max(0, min(h, int(y)))
+    x1 = max(x0, min(w, int(x + rw)))
+    y1 = max(y0, min(h, int(y + rh)))
+    if x1 <= x0 or y1 <= y0:
+        return None
+    return image_bgr[y0:y1, x0:x1]
+
+
+def is_bounty_tab_active(
+    image_bgr: Any,
+    header_entries: list[dict[str, Any]] = (),
+    count_entries: list[dict[str, Any]] = (),
+) -> bool:
+    """Return True when the 悬赏任务 sub-view is currently active."""
+    for entry in header_entries:
+        if not isinstance(entry, dict):
+            continue
+        text = str(entry.get("text") or "").replace(" ", "")
+        if "城市悬赏" in text or "难度" in text:
+            return True
+    for entry in count_entries:
+        if not isinstance(entry, dict):
+            continue
+        text = str(entry.get("text") or "").replace(" ", "")
+        if "悬赏数量" in text:
+            return True
+
+    bounty_tab = _crop_roi(image_bgr, (265, 655, 150, 40))
+    expulsion_tab = _crop_roi(image_bgr, (75, 655, 150, 40))
+    if bounty_tab is not None and expulsion_tab is not None:
+        if float(bounty_tab.mean()) > 185.0 and float(expulsion_tab.mean()) < 110.0:
+            return True
+    return False
+
+
+def _header_star_fallback(image_bgr: Any) -> int | None:
+    hdr = _crop_roi(image_bgr, SECURITY_BOUNTY_HEADER_COLOR_ROI)
+    if hdr is None:
+        return None
+    mean_b, mean_g, mean_r = [float(v) for v in hdr.mean(axis=(0, 1))[:3]]
+    if mean_r > 200.0 and mean_g > 140.0 and mean_b < 70.0:
+        return 5
+    if mean_b > 200.0 and mean_r > 140.0 and mean_g < 170.0 and (mean_r - mean_g) >= 15.0:
+        return 4
+    if mean_b > 200.0 and mean_g > 130.0 and mean_r < 130.0:
+        return 3
+    if max(mean_b, mean_g, mean_r) - min(mean_b, mean_g, mean_r) < 35.0 and 110.0 <= mean_r <= 210.0:
+        return 2
+    return None
+
+
+def detect_bounty_stars(image_bgr: Any) -> int | None:
+    """Count star icons (1..5) in the bounty header, with BGR color fallback."""
+    roi = _crop_roi(image_bgr, SECURITY_BOUNTY_STARS_ROI)
+    if roi is None:
+        return None
+    dark = roi.max(axis=2) < 60
+    col_has = dark.sum(axis=0) >= 6
+    segments = 0
+    seg_len = 0
+    for val in col_has:
+        if bool(val):
+            seg_len += 1
+        elif seg_len > 0:
+            if seg_len >= 7:
+                segments += 1
+            seg_len = 0
+    if seg_len >= 7:
+        segments += 1
+    if 1 <= segments <= 5:
+        return segments
+    return _header_star_fallback(image_bgr)
+
+
+def detect_bounty_has_fuming_medal(image_bgr: Any) -> bool:
+    """Return True when any reward slot contains the SR 赴命奖章 (royal blue ribbon + SR purple bar)."""
+    if np is None or image_bgr is None or not hasattr(image_bgr, "shape") or len(image_bgr.shape) < 3:
+        return False
+    h, w = image_bgr.shape[:2]
+    if h < 545 or w < 1030:
+        return False
+
+    for sx in SECURITY_BOUNTY_REWARD_SLOT_XS:
+        ribbon = _crop_roi(image_bgr, (sx + 10, 456, 62, 20))
+        bottom = _crop_roi(image_bgr, (sx + 8, 530, 64, 10))
+        if ribbon is None or bottom is None:
+            continue
+        rb_b = ribbon[:, :, 0].astype(np.int16)
+        rb_g = ribbon[:, :, 1].astype(np.int16)
+        rb_r = ribbon[:, :, 2].astype(np.int16)
+        blue_px = int(((rb_b > 125) & (rb_r < 85) & (rb_g < 125) & ((rb_b - rb_r) > 70)).sum())
+
+        bt_b = bottom[:, :, 0].astype(np.int16)
+        bt_g = bottom[:, :, 1].astype(np.int16)
+        bt_r = bottom[:, :, 2].astype(np.int16)
+        purple_px = int(((bt_b > 165) & (bt_r > 105) & (bt_g < 120)).sum())
+        if blue_px >= 140 and purple_px >= 60:
+            return True
+    return False
+
+
+def detect_bounty_arrestable(image_bgr: Any) -> bool:
+    """Return True when the bottom-left ``可逮捕囚犯`` blue badge is visible."""
+    badge = _crop_roi(image_bgr, SECURITY_BOUNTY_ARREST_BADGE_ROI)
+    if badge is None or np is None:
+        return False
+    b = badge[:, :, 0].astype(np.int16)
+    g = badge[:, :, 1].astype(np.int16)
+    r = badge[:, :, 2].astype(np.int16)
+    blue_px = int(((b > 175) & (r < 95) & (g > 75)).sum())
+    return blue_px >= 800
+
+
+def detect_selected_city_card(
+    image_bgr: Any,
+    cards: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Return the city card currently highlighted by bright yellow ``< >`` border arrows."""
+    if np is None or image_bgr is None or not cards or not hasattr(image_bgr, "shape"):
+        return None
+    best_card: dict[str, Any] | None = None
+    best_px = 0
+    for card in cards:
+        cy = int(card.get("center_y", 0))
+        y0 = max(80, cy - 42)
+        rh = min(90, max(20, 640 - y0))
+        strip = _crop_roi(image_bgr, (430, y0, 34, rh))
+        if strip is None:
+            continue
+        b = strip[:, :, 0].astype(np.int16)
+        g = strip[:, :, 1].astype(np.int16)
+        r = strip[:, :, 2].astype(np.int16)
+        yellow_px = int(((r > 200) & (g > 180) & (b < 90)).sum())
+        if yellow_px > best_px:
+            best_px = yellow_px
+            best_card = card
+    if best_px >= 80:
+        return best_card
+    return None
+
+
+def matches_bounty_filter(
+    *,
+    filter_mode: str,
+    stars: int | None,
+    has_fuming_medal: bool,
+    enemy_level: int | None = None,
+    max_enemy_level: int = 0,
+    city_name: str = "",
+    allowed_cities: set[str] | tuple[str, ...] | list[str] | None = None,
+) -> bool:
+    """Evaluate whether a scanned bounty satisfies filter, enemy level cap, and city allowlist."""
+    if allowed_cities:
+        allowed_norm = {canonicalize_bounty_city_name(c) for c in allowed_cities if canonicalize_bounty_city_name(c)}
+        if allowed_norm and canonicalize_bounty_city_name(city_name) not in allowed_norm:
+            return False
+
+    if max_enemy_level > 0 and enemy_level is not None and enemy_level > max_enemy_level:
+        return False
+
+    mode = str(filter_mode or "boss_only").strip().lower()
+    if mode == "boss_only":
+        return bool(has_fuming_medal)
+    if mode == "boss_45":
+        return bool(has_fuming_medal) and (stars is not None and stars >= 4)
+    if mode == "star_5":
+        return stars is not None and stars >= 5
+    if mode == "star_45":
+        return stars is not None and stars >= 4
+    if mode == "all":
+        return True
+    return bool(has_fuming_medal)
+
+
+def bounty_priority_key(item: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Sort matched bounties: 强敌 (has medal) first, higher stars first, then city/slot order."""
+    has_medal = 0 if item.get("has_fuming_medal") else 1
+    stars = int(item.get("stars") or 0)
+    city_idx = int(item.get("city_index", 99))
+    slot_idx = int(item.get("slot_index", 99))
+    return (has_medal, -stars, city_idx, slot_idx)
+
+
+def parse_arrest_owned_count(entries: list[dict[str, Any]]) -> int | None:
+    """Parse integer warrant count (e.g. '289') from the arrest modal icon badge."""
+    for entry in _sorted_entries(entries):
+        text = str(entry.get("text") or "").strip().translate(_DIGIT_CONFUSIONS)
+        if not text:
+            continue
+        match = re.search(r"(\d{1,5})", text)
+        if match:
+            val = int(match.group(1))
+            if 0 <= val <= 99999:
+                return val
+    return None
+
+
+def resolve_bounty_city_allowlist(params: dict[str, Any]) -> set[str]:
+    """Resolve enabled city allowlist from attach params; empty set means all cities allowed."""
+    explicit = params.get("allowed_cities")
+    if isinstance(explicit, (list, tuple, set)):
+        return {canonicalize_bounty_city_name(str(c)) for c in explicit if str(c).strip()}
+
+    if not params.get("bounty_cities_configured"):
+        return set()
+
+    picked: set[str] = set()
+    for idx in range(1, 9):
+        raw = params.get(f"city_pick_{idx:02d}")
+        if raw:
+            canon = canonicalize_bounty_city_name(str(raw))
+            if canon:
+                picked.add(canon)
+    return picked

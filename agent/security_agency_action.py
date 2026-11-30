@@ -9,8 +9,24 @@ from maa.custom_recognition import CustomRecognition
 
 from agent.utils.action_helpers import ocr_roi, parse_action_param, swipe_points, tap_point
 from agent.utils.input_guard import safe_screencap, sleep_with_stop
+from agent.utils.lobby_nav import is_stopping, return_to_lobby
 from agent.utils.network_guard import exit_on_network_restart
+from maa_resonance.logic.daily_routine import REWARD_POPUP_TOP_SAFE_POINT
 from maa_resonance.logic.security_agency import (
+    SECURITY_ARREST_CANCEL_POINT,
+    SECURITY_ARREST_CONFIRM_POINT,
+    SECURITY_ARREST_DISMISS_POINT,
+    SECURITY_ARREST_MAX_POINT,
+    SECURITY_ARREST_MODAL_OWNED_ROI,
+    SECURITY_ARREST_MODAL_TEXT_ROI,
+    SECURITY_BOUNTY_CLARITY_ROI,
+    SECURITY_BOUNTY_COUNT_ROI,
+    SECURITY_BOUNTY_ENEMY_LEVEL_ROI,
+    SECURITY_BOUNTY_FIGHT_BTN_FALLBACK,
+    SECURITY_BOUNTY_FIGHT_BTN_ROI,
+    SECURITY_BOUNTY_HEADER_ROI,
+    SECURITY_BOUNTY_SLOTS_ROI,
+    SECURITY_BOUNTY_TAB_POINT,
     SECURITY_CITY_LIST_ROI,
     SECURITY_CITY_SWIPE_DOWN,
     SECURITY_CITY_SWIPE_UP,
@@ -19,17 +35,33 @@ from maa_resonance.logic.security_agency import (
     SECURITY_REMOTE_MARKER_ROI,
     SECURITY_REMOTE_REWARD_ROI,
     SECURITY_REPUTATION_ROI,
+    SECURITY_SETTLE_ARREST_BTN_ROI,
+    SECURITY_SETTLE_NEXT_ROI,
+    SECURITY_SETTLE_VICTORY_ROI,
     SECURITY_TABS_ROI,
     SECURITY_TAB_SWIPE,
     SECURITY_TITLE_ROI,
+    bounty_priority_key,
+    canonicalize_bounty_city_name,
+    detect_bounty_arrestable,
+    detect_bounty_has_fuming_medal,
+    detect_bounty_stars,
     find_start_combat_box,
     find_terminal_security_agency_go_point,
     has_remote_security_hub,
     has_security_agency_title,
+    is_bounty_tab_active,
+    matches_bounty_filter,
+    parse_arrest_owned_count,
+    parse_bounty_count,
+    parse_bounty_enemy_level,
+    parse_bounty_slots,
+    parse_clarity_current,
     parse_expulsion_progress,
     parse_remote_city_cards,
     parse_reputation_level,
     parse_reputation_progress,
+    resolve_bounty_city_allowlist,
     select_unfinished_remote_cities,
     select_unfinished_tab_candidates,
     should_stop_for_reputation,
@@ -37,6 +69,19 @@ from maa_resonance.logic.security_agency import (
 
 _ALL_100_VERIFIED_TASKS: set[int] = set()
 _EXCLUDED_CITIES_BY_TASK: dict[int, set[str]] = {}
+_BOUNTY_STATE_BY_TASK: dict[int, dict[str, Any]] = {}
+
+_SECURITY_ATTACH_NODES: tuple[str, ...] = (
+    "SecurityAgencyOptRunMode",
+    "SecurityAgencyOptBountyFilter",
+    "SecurityAgencyOptBountyCities",
+    "SecurityAgencyOptBountyMaxLevel",
+    "SecurityAgencyOptBountyRunMode",
+    "SecurityAgencyOptBountyRunCount",
+    "SecurityAgencyOptBountyArrest",
+    "SecurityAgencyOptReturnLobby",
+    "SecurityAgencyOptUseMedicine",
+)
 
 
 def _task_key(context: Context, argv: Any) -> int:
@@ -46,7 +91,39 @@ def _task_key(context: Context, argv: Any) -> int:
         _ALL_100_VERIFIED_TASKS.clear()
     if len(_EXCLUDED_CITIES_BY_TASK) > 64:
         _EXCLUDED_CITIES_BY_TASK.clear()
+    if len(_BOUNTY_STATE_BY_TASK) > 64:
+        _BOUNTY_STATE_BY_TASK.clear()
     return int(task_id) if task_id is not None else id(context.tasker)
+
+
+def _bounty_state(context: Context, argv: Any) -> dict[str, Any]:
+    key = _task_key(context, argv)
+    return _BOUNTY_STATE_BY_TASK.setdefault(
+        key,
+        {
+            "phase": "init",
+            "queue": [],
+            "attempted": set(),
+            "completed_runs": 0,
+            "in_combat": False,
+            "arrest_tried": False,
+            "done": False,
+        },
+    )
+
+
+def _read_security_options(context: Context, argv: Any, *, param_attr: str = "custom_action_param") -> dict[str, Any]:
+    merged = dict(_parse_param(getattr(argv, param_attr, None)))
+    get_node_data = getattr(context, "get_node_data", None)
+    if callable(get_node_data):
+        for node_name in _SECURITY_ATTACH_NODES:
+            try:
+                node_data = get_node_data(node_name)
+            except Exception:
+                node_data = None
+            if isinstance(node_data, dict) and isinstance(node_data.get("attach"), dict):
+                merged.update(node_data["attach"])
+    return merged
 
 
 def _parse_param(raw: Any) -> dict[str, Any]:
@@ -504,3 +581,533 @@ class SecurityAgencyTerminalCardRecognition(CustomRecognition):
             box=(max(0, px - 40), max(0, py - 20), 80, 40),
             detail={"ok": True, "tap_point": [px, py]},
         )
+
+
+def _normalize_slot_title(text: str) -> str:
+    return "".join(str(text or "").split()).strip()
+
+
+def _finish_bounty_task(
+    context: Context,
+    state: dict[str, Any],
+    prefix: str,
+    *,
+    return_lobby: bool,
+) -> bool:
+    state["done"] = True
+    state["in_combat"] = False
+    state["arrest_tried"] = False
+    if return_lobby:
+        return_to_lobby(context, f"{prefix}Lobby", dismiss_point=REWARD_POPUP_TOP_SAFE_POINT)
+    return not is_stopping(context)
+
+
+def _ensure_bounty_tab(context: Context, node_name: str, image: Any) -> Any | None:
+    hdr = _ocr_roi(context, image, f"{node_name}Hdr", SECURITY_BOUNTY_HEADER_ROI)
+    cnt = _ocr_roi(context, image, f"{node_name}Cnt", SECURITY_BOUNTY_COUNT_ROI)
+    if is_bounty_tab_active(image, hdr, cnt):
+        return image
+    if not _tap_point(context, f"{node_name}BountyTab", SECURITY_BOUNTY_TAB_POINT):
+        return None
+    if not sleep_with_stop(context, 0.6):
+        return None
+    return safe_screencap(context)
+
+
+def _scroll_cities_to_top(context: Context, node_name: str) -> Any | None:
+    ux1, uy1, ux2, uy2 = SECURITY_CITY_SWIPE_UP
+    for step in range(2):
+        if not _swipe_points(context, f"{node_name}TopUp{step}", ux1, uy1, ux2, uy2, duration=420):
+            return None
+        if not sleep_with_stop(context, 0.5):
+            return None
+    return safe_screencap(context)
+
+
+def _scan_all_bounties(
+    context: Context,
+    node_name: str,
+    opts: dict[str, Any],
+) -> list[dict[str, Any]] | None:
+    filter_mode = str(opts.get("bounty_filter", "boss_only") or "boss_only")
+    try:
+        max_enemy_level = int(opts.get("max_enemy_level", 0) or 0)
+    except (TypeError, ValueError):
+        max_enemy_level = 0
+    allowed_cities = resolve_bounty_city_allowlist(opts)
+    cities_configured = bool(opts.get("bounty_cities_configured", False))
+    if cities_configured and not allowed_cities:
+        print("[SecurityBounty] 未勾选任何城市，跳过扫描并完成。", flush=True)
+        return []
+
+    cur_img = _scroll_cities_to_top(context, node_name)
+    if cur_img is None:
+        return None
+
+    matched: list[dict[str, Any]] = []
+    seen_cities: set[str] = set()
+    city_order = 0
+    last_sig: tuple[str, ...] = ()
+    dx1, dy1, dx2, dy2 = SECURITY_CITY_SWIPE_DOWN
+
+    for page in range(6):
+        if context.tasker.stopping:
+            return None
+        city_entries = _ocr_roi(context, cur_img, f"{node_name}ScanCities{page}", SECURITY_CITY_LIST_ROI)
+        cards = parse_remote_city_cards(city_entries)
+        sig = tuple(canonicalize_bounty_city_name(str(c["city_name"])) for c in cards)
+
+        for card_idx, card in enumerate(cards):
+            canon_city = canonicalize_bounty_city_name(str(card["city_name"]))
+            if not canon_city or canon_city in seen_cities:
+                continue
+            seen_cities.add(canon_city)
+            city_idx = city_order
+            city_order += 1
+
+            if allowed_cities and canon_city not in allowed_cities:
+                continue
+
+            if not _tap_point(context, f"{node_name}City{page}_{card_idx}", card["tap_point"]):
+                return None
+            if not sleep_with_stop(context, 0.55):
+                return None
+            city_img = safe_screencap(context)
+            if city_img is None:
+                return None
+
+            count_pair = parse_bounty_count(_ocr_roi(context, city_img, f"{node_name}Cnt{city_idx}", SECURITY_BOUNTY_COUNT_ROI))
+            if count_pair is not None and count_pair[0] <= 0:
+                print(f"[SecurityBounty] {canon_city}: 今日悬赏 0/{count_pair[1]}，跳过。", flush=True)
+                continue
+
+            slot_entries = _ocr_roi(context, city_img, f"{node_name}Slots{city_idx}", SECURITY_BOUNTY_SLOTS_ROI)
+            slots = parse_bounty_slots(slot_entries)
+            for slot_idx, slot in enumerate(slots):
+                if not _tap_point(context, f"{node_name}Slot{city_idx}_{slot_idx}", slot["tap_point"]):
+                    return None
+                if not sleep_with_stop(context, 0.45):
+                    return None
+                slot_img = safe_screencap(context)
+                if slot_img is None:
+                    return None
+
+                stars = detect_bounty_stars(slot_img)
+                has_medal = detect_bounty_has_fuming_medal(slot_img)
+                arrestable = detect_bounty_arrestable(slot_img)
+                enemy_level = parse_bounty_enemy_level(
+                    _ocr_roi(context, slot_img, f"{node_name}Lvl{city_idx}_{slot_idx}", SECURITY_BOUNTY_ENEMY_LEVEL_ROI)
+                )
+                ok = matches_bounty_filter(
+                    filter_mode=filter_mode,
+                    stars=stars,
+                    has_fuming_medal=has_medal,
+                    enemy_level=enemy_level,
+                    max_enemy_level=max_enemy_level,
+                    city_name=canon_city,
+                    allowed_cities=allowed_cities or None,
+                )
+                tag = "强敌" if has_medal else "普通"
+                print(
+                    f"[SecurityBounty] 扫描 {canon_city} / {slot['title']} | {stars or '?'}★ {tag} "
+                    f"Lv.{enemy_level or '?'} {'[可逮捕]' if arrestable else ''} -> {'入选' if ok else '跳过'}",
+                    flush=True,
+                )
+                if ok:
+                    matched.append(
+                        {
+                            "city": canon_city,
+                            "title": str(slot["title"]),
+                            "stars": int(stars or 0),
+                            "has_fuming_medal": bool(has_medal),
+                            "arrestable": bool(arrestable),
+                            "enemy_level": enemy_level,
+                            "city_index": city_idx,
+                            "slot_index": slot_idx,
+                        }
+                    )
+
+        if sig and sig == last_sig:
+            break
+        last_sig = sig
+        if not _swipe_points(context, f"{node_name}Down{page}", dx1, dy1, dx2, dy2, duration=450):
+            return None
+        if not sleep_with_stop(context, 0.55):
+            return None
+        cur_img = safe_screencap(context)
+        if cur_img is None:
+            return None
+
+    matched.sort(key=bounty_priority_key)
+    return matched
+
+
+def _select_city_in_list(context: Context, node_name: str, target_city: str, image: Any) -> Any | None:
+    def _try_visible(frame: Any, tag: str) -> Any | None:
+        cards = parse_remote_city_cards(_ocr_roi(context, frame, f"{tag}Cities", SECURITY_CITY_LIST_ROI))
+        for card in cards:
+            if canonicalize_bounty_city_name(str(card["city_name"])) == target_city:
+                if not _tap_point(context, f"{tag}TapCity", card["tap_point"]):
+                    return None
+                if not sleep_with_stop(context, 0.55):
+                    return None
+                return safe_screencap(context)
+        return False
+
+    res = _try_visible(image, f"{node_name}Cur")
+    if res is not False:
+        return res
+
+    cur_img = _scroll_cities_to_top(context, f"{node_name}Nav")
+    if cur_img is None:
+        return None
+    dx1, dy1, dx2, dy2 = SECURITY_CITY_SWIPE_DOWN
+    last_sig: tuple[str, ...] = ()
+    for step in range(6):
+        res = _try_visible(cur_img, f"{node_name}Nav{step}")
+        if res is not False:
+            return res
+        cards = parse_remote_city_cards(_ocr_roi(context, cur_img, f"{node_name}Sig{step}", SECURITY_CITY_LIST_ROI))
+        sig = tuple(canonicalize_bounty_city_name(str(c["city_name"])) for c in cards)
+        if sig and sig == last_sig:
+            break
+        last_sig = sig
+        if not _swipe_points(context, f"{node_name}NavDown{step}", dx1, dy1, dx2, dy2, duration=450):
+            return None
+        if not sleep_with_stop(context, 0.55):
+            return None
+        cur_img = safe_screencap(context)
+        if cur_img is None:
+            return None
+    return None
+
+
+def _match_bounty_slot(slots: list[dict[str, Any]], target_title: str) -> dict[str, Any] | None:
+    norm_target = _normalize_slot_title(target_title)
+    for slot in slots:
+        if _normalize_slot_title(slot["title"]) == norm_target:
+            return slot
+    for slot in slots:
+        norm_slot = _normalize_slot_title(slot["title"])
+        if norm_target and norm_slot and (norm_target in norm_slot or norm_slot in norm_target):
+            return slot
+    return None
+
+
+@AgentServer.custom_recognition("security_agency_bounty_done")
+class SecurityAgencyBountyDoneRecognition(CustomRecognition):
+    """Trigger clean task exit once the Daily Bounty run is marked complete."""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg) -> CustomRecognition.AnalyzeResult:
+        if _bounty_state(context, argv).get("done"):
+            return CustomRecognition.AnalyzeResult(box=(0, 0, 10, 10), detail={"done": True})
+        return CustomRecognition.AnalyzeResult(box=None, detail={"done": False})
+
+
+@AgentServer.custom_recognition("security_agency_bounty_clarity_stop_ready")
+class SecurityAgencyBountyClarityStopRecognition(CustomRecognition):
+    """In DailyBounty with medicine disabled, catch clarity prompts cleanly before StopTask nodes."""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg) -> CustomRecognition.AnalyzeResult:
+        opts = _read_security_options(context, argv, param_attr="custom_recognition_param")
+        if str(opts.get("run_mode", "daily_bounty")) != "daily_bounty":
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "not_bounty_mode"})
+        if bool(opts.get("use_medicine", False)):
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "medicine_enabled"})
+
+        image = getattr(argv, "image", None)
+        if image is None:
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False})
+        entries = _ocr_roi(context, image, f"{argv.node_name}Clarity", (260, 180, 720, 260))
+        for entry in entries:
+            text = str(entry.get("text") or "").replace(" ", "")
+            if "请选择恢复方式" in text or "澄明度不足" in text:
+                return CustomRecognition.AnalyzeResult(box=(300, 220, 300, 60), detail={"ok": True, "text": text})
+        return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False})
+
+
+@AgentServer.custom_action("security_agency_bounty_clarity_finish")
+class SecurityAgencyBountyClarityFinishAction(CustomAction):
+    """Cancel clarity prompt if needed and exit DailyBounty cleanly without StopTask."""
+
+    @exit_on_network_restart(return_value=True)
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        opts = _read_security_options(context, argv)
+        if str(opts.get("run_mode", "daily_bounty")) != "daily_bounty":
+            return False
+
+        return_lobby = bool(opts.get("return_lobby_on_finish", True))
+        state = _bounty_state(context, argv)
+        img = safe_screencap(context)
+        if img is not None:
+            prompt_entries = _ocr_roi(context, img, f"{argv.node_name}Prompt", (280, 180, 700, 220))
+            if any("澄明度不足" in str(e.get("text") or "").replace(" ", "") for e in prompt_entries):
+                cancel_entries = _ocr_roi(context, img, f"{argv.node_name}CancelBtn", (180, 460, 420, 140))
+                cancel_pt = SECURITY_ARREST_CANCEL_POINT
+                for entry in cancel_entries:
+                    if "取消" in str(entry.get("text") or ""):
+                        cx, cy = entry.get("center_x"), entry.get("center_y")
+                        if cx is not None and cy is not None:
+                            cancel_pt = (int(cx), int(cy))
+                        break
+                _tap_point(context, f"{argv.node_name}Cancel", cancel_pt)
+                sleep_with_stop(context, 0.6)
+
+        print("[SecurityBounty] 澄明度不足或体力药配额已用尽，安全结束悬赏任务。", flush=True)
+        return _finish_bounty_task(context, state, argv.node_name, return_lobby=return_lobby)
+
+
+@AgentServer.custom_recognition("security_agency_bounty_ready")
+class SecurityAgencyBountyReadyRecognition(CustomRecognition):
+    """Detect the remote Security Agency hub when running in DailyBounty mode."""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg) -> CustomRecognition.AnalyzeResult:
+        opts = _read_security_options(context, argv, param_attr="custom_recognition_param")
+        if str(opts.get("run_mode", "daily_bounty")) != "daily_bounty":
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "not_bounty_mode"})
+
+        image = getattr(argv, "image", None)
+        if image is None:
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False})
+
+        marker_entries = _ocr_roi(context, image, f"{argv.node_name}Marker", SECURITY_REMOTE_MARKER_ROI)
+        reward_entries = _ocr_roi(context, image, f"{argv.node_name}Reward", SECURITY_REMOTE_REWARD_ROI)
+        hdr_entries = _ocr_roi(context, image, f"{argv.node_name}Hdr", SECURITY_BOUNTY_HEADER_ROI)
+        cnt_entries = _ocr_roi(context, image, f"{argv.node_name}Cnt", SECURITY_BOUNTY_COUNT_ROI)
+        if has_remote_security_hub(marker_entries, reward_entries) or is_bounty_tab_active(
+            image, hdr_entries, cnt_entries
+        ):
+            return CustomRecognition.AnalyzeResult(box=(280, 650, 140, 45), detail={"ok": True})
+        return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "not_remote_hub"})
+
+
+@AgentServer.custom_action("security_agency_bounty_step")
+class SecurityAgencyBountyStepAction(CustomAction):
+    """Scan all cities on 悬赏任务, prioritize matched bounties, and launch combat step-by-step."""
+
+    @exit_on_network_restart(return_value=True)
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        opts = _read_security_options(context, argv)
+        state = _bounty_state(context, argv)
+        return_lobby = bool(opts.get("return_lobby_on_finish", True))
+        use_medicine = bool(opts.get("use_medicine", False))
+        run_mode = str(opts.get("bounty_run_mode", "unlimited") or "unlimited")
+        try:
+            max_runs = int(opts.get("bounty_run_count", 0) or 0)
+        except (TypeError, ValueError):
+            max_runs = 0
+
+        if state["in_combat"]:
+            state["in_combat"] = False
+            state["arrest_tried"] = False
+            state["completed_runs"] = int(state["completed_runs"]) + 1
+            print(f"[SecurityBounty] 已完成第 {state['completed_runs']} 场悬赏战斗。", flush=True)
+
+        if run_mode == "fixed_count" and max_runs > 0 and int(state["completed_runs"]) >= max_runs:
+            print(f"[SecurityBounty] 已达到指定刷取次数上限 ({max_runs} 次)，任务完成。", flush=True)
+            return _finish_bounty_task(context, state, argv.node_name, return_lobby=return_lobby)
+
+        image = safe_screencap(context)
+        if image is None:
+            return False
+
+        image = _ensure_bounty_tab(context, argv.node_name, image)
+        if image is None:
+            return False
+
+        if not use_medicine:
+            cur_clarity = parse_clarity_current(
+                _ocr_roi(context, image, f"{argv.node_name}Clarity", SECURITY_BOUNTY_CLARITY_ROI)
+            )
+            if cur_clarity is not None and cur_clarity < 20:
+                print(f"[SecurityBounty] 当前澄明度 {cur_clarity} < 20 且未开启体力药，结束悬赏任务。", flush=True)
+                return _finish_bounty_task(context, state, argv.node_name, return_lobby=return_lobby)
+
+        if state["phase"] != "scanned":
+            queue = _scan_all_bounties(context, argv.node_name, opts)
+            if queue is None:
+                return False
+            state["queue"] = queue
+            state["phase"] = "scanned"
+            print(f"[SecurityBounty] 全城扫描完成，共筛选出 {len(queue)} 个目标悬赏。", flush=True)
+
+        while True:
+            remaining = [
+                item
+                for item in state["queue"]
+                if (item["city"], item["title"]) not in state["attempted"]
+            ]
+            if not remaining:
+                print("[SecurityBounty] 所有符合条件的目标悬赏已刷取完毕！", flush=True)
+                return _finish_bounty_task(context, state, argv.node_name, return_lobby=return_lobby)
+
+            target = remaining[0]
+            target_key = (target["city"], target["title"])
+            cur_img = safe_screencap(context)
+            if cur_img is None:
+                return False
+            city_img = _select_city_in_list(context, argv.node_name, target["city"], cur_img)
+            if city_img is None:
+                if context.tasker.stopping:
+                    return False
+                print(f"[SecurityBounty] 未能在左侧列表定位城市「{target['city']}」，跳过该条。", flush=True)
+                state["attempted"].add(target_key)
+                continue
+
+            slots = parse_bounty_slots(_ocr_roi(context, city_img, f"{argv.node_name}TargetSlots", SECURITY_BOUNTY_SLOTS_ROI))
+            slot = _match_bounty_slot(slots, target["title"])
+            if slot is None:
+                print(f"[SecurityBounty] {target['city']} 右侧已无「{target['title']}」，跳过。", flush=True)
+                state["attempted"].add(target_key)
+                continue
+
+            if not _tap_point(context, f"{argv.node_name}TapTargetSlot", slot["tap_point"]):
+                return False
+            if not sleep_with_stop(context, 0.5):
+                return False
+            ready_img = safe_screencap(context)
+            if ready_img is None:
+                return False
+
+            fight_box = find_start_combat_box(
+                _ocr_roi(context, ready_img, f"{argv.node_name}FightBtn", SECURITY_BOUNTY_FIGHT_BTN_ROI)
+            )
+            fight_pt = (
+                (int(round(fight_box[0] + fight_box[2] / 2.0)), int(round(fight_box[1] + fight_box[3] / 2.0)))
+                if fight_box is not None
+                else SECURITY_BOUNTY_FIGHT_BTN_FALLBACK
+            )
+            print(
+                f"[SecurityBounty] 出击：{target['city']} / {target['title']} ({target['stars']}★"
+                f"{' 强敌' if target['has_fuming_medal'] else ''})",
+                flush=True,
+            )
+            state["attempted"].add(target_key)
+            state["in_combat"] = True
+            state["arrest_tried"] = False
+            if not _tap_point(context, f"{argv.node_name}EnterFight", fight_pt):
+                return False
+            return sleep_with_stop(context, 1.0)
+
+
+@AgentServer.custom_recognition("security_agency_settle_arrest_ready")
+class SecurityAgencySettleArrestRecognition(CustomRecognition):
+    """Detect the blue 逮捕 button on the post-combat victory screen before Next."""
+
+    def analyze(self, context: Context, argv: CustomRecognition.AnalyzeArg) -> CustomRecognition.AnalyzeResult:
+        opts = _read_security_options(context, argv, param_attr="custom_recognition_param")
+        if str(opts.get("arrest_mode", "auto_one")) == "skip":
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "skip_mode"})
+        if _bounty_state(context, argv).get("arrest_tried"):
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "already_tried"})
+
+        image = getattr(argv, "image", None)
+        if image is None:
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False})
+
+        arrest_entries = _ocr_roi(context, image, f"{argv.node_name}ArrestBtn", SECURITY_SETTLE_ARREST_BTN_ROI)
+        arrest_box = None
+        for entry in arrest_entries:
+            if "逮捕" in str(entry.get("text") or "").replace(" ", ""):
+                x, y, w, h = entry.get("x"), entry.get("y"), entry.get("w"), entry.get("h")
+                if all(v is not None for v in (x, y, w, h)):
+                    arrest_box = (int(x), int(y), int(w), int(h))
+                    break
+        if arrest_box is None:
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "no_arrest_btn"})
+
+        victory_entries = _ocr_roi(context, image, f"{argv.node_name}Victory", SECURITY_SETTLE_VICTORY_ROI)
+        next_entries = _ocr_roi(context, image, f"{argv.node_name}Next", SECURITY_SETTLE_NEXT_ROI)
+        has_victory_ctx = any("作战胜利" in str(e.get("text") or "") for e in victory_entries) or any(
+            kw in str(e.get("text") or "") for e in next_entries for kw in ("下一步", "作战数据")
+        )
+        if not has_victory_ctx:
+            return CustomRecognition.AnalyzeResult(box=None, detail={"ok": False, "reason": "no_victory_ctx"})
+        return CustomRecognition.AnalyzeResult(box=arrest_box, detail={"ok": True})
+
+
+@AgentServer.custom_action("security_agency_settle_arrest_action")
+class SecurityAgencySettleArrestAction(CustomAction):
+    """Execute prisoner arrest on victory screen, skipping smoothly if warrants are empty."""
+
+    @exit_on_network_restart(return_value=True)
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        state = _bounty_state(context, argv)
+        state["arrest_tried"] = True
+
+        opts = _read_security_options(context, argv)
+        arrest_mode = str(opts.get("arrest_mode", "auto_one") or "auto_one")
+        if arrest_mode == "skip":
+            return True
+
+        reco = getattr(argv, "reco_detail", None)
+        box = getattr(reco, "box", None)
+        if box is not None and len(box) >= 4:
+            btn_pt = (int(round(box[0] + box[2] / 2.0)), int(round(box[1] + box[3] / 2.0)))
+        else:
+            btn_pt = (1120, 368)
+
+        if not _tap_point(context, f"{argv.node_name}TapArrest", btn_pt):
+            return False
+        if not sleep_with_stop(context, 1.0):
+            return False
+        modal_img = safe_screencap(context)
+        if modal_img is None:
+            return False
+
+        modal_entries = _ocr_roi(context, modal_img, f"{argv.node_name}Modal", SECURITY_ARREST_MODAL_TEXT_ROI)
+        if not any(kw in str(e.get("text") or "") for e in modal_entries for kw in ("逮捕令", "捕捉", "囚犯")):
+            print("[SecurityBounty] 点击逮捕未弹出逮捕令确认窗（可能无可用逮捕令），跳过逮捕。", flush=True)
+            return True
+
+        owned_entries = _ocr_roi(context, modal_img, f"{argv.node_name}Owned", SECURITY_ARREST_MODAL_OWNED_ROI)
+        owned_count = parse_arrest_owned_count(owned_entries)
+        if owned_count is not None and owned_count <= 0:
+            print("[SecurityBounty] 当前持有 0 张逮捕令，取消逮捕。", flush=True)
+            _tap_point(context, f"{argv.node_name}CancelZero", SECURITY_ARREST_CANCEL_POINT)
+            return sleep_with_stop(context, 0.5)
+
+        if arrest_mode == "auto_max":
+            if not _tap_point(context, f"{argv.node_name}MaxWarrant", SECURITY_ARREST_MAX_POINT):
+                return False
+            if not sleep_with_stop(context, 0.35):
+                return False
+
+        if not _tap_point(context, f"{argv.node_name}Confirm", SECURITY_ARREST_CONFIRM_POINT):
+            return False
+        if not sleep_with_stop(context, 1.2):
+            return False
+
+        post_img = safe_screencap(context)
+        if post_img is None:
+            return False
+        still_modal = _ocr_roi(context, post_img, f"{argv.node_name}StillModal", SECURITY_ARREST_MODAL_TEXT_ROI)
+        if any(kw in str(e.get("text") or "") for e in still_modal for kw in ("逮捕令", "捕捉")):
+            print("[SecurityBounty] 逮捕确认未关闭（可能监狱已满或道具不足），取消继续结算。", flush=True)
+            _tap_point(context, f"{argv.node_name}CancelStuck", SECURITY_ARREST_CANCEL_POINT)
+            return sleep_with_stop(context, 0.5)
+
+        for step in range(6):
+            cur_img = post_img if step == 0 else safe_screencap(context)
+            if cur_img is None:
+                return False
+            overlay = _ocr_roi(context, cur_img, f"{argv.node_name}Overlay{step}", (120, 60, 1040, 640))
+            if any(
+                kw in str(e.get("text") or "")
+                for e in overlay
+                for kw in ("跳过动画", "触碰空白", "点击空白", "成功逮捕", "逮捕失败")
+            ):
+                if not _tap_point(context, f"{argv.node_name}Dismiss{step}", SECURITY_ARREST_DISMISS_POINT):
+                    return False
+                if not sleep_with_stop(context, 0.85):
+                    return False
+                continue
+            hub_hdr = _ocr_roi(context, cur_img, f"{argv.node_name}HubHdr{step}", SECURITY_BOUNTY_HEADER_ROI)
+            next_btn = _ocr_roi(context, cur_img, f"{argv.node_name}NextChk{step}", SECURITY_SETTLE_NEXT_ROI)
+            if any("城市悬赏" in str(e.get("text") or "") for e in hub_hdr) or any(
+                "下一步" in str(e.get("text") or "") for e in next_btn
+            ):
+                break
+            if not sleep_with_stop(context, 0.75):
+                return False
+        return True
