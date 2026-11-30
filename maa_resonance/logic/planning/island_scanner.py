@@ -80,6 +80,11 @@ ISLAND_CARD_PACK_PROMPT_ROI: tuple[int, int, int, int] = (480, 100, 320, 75)
 ISLAND_CARD_PACK_SWIPE_START: tuple[int, int] = (500, 182)
 ISLAND_CARD_PACK_SWIPE_END: tuple[int, int] = (800, 182)
 
+# 战利品寄存柜（点左下浣熊图标触发好友助战遗留战利品弹窗）
+ISLAND_LOOT_LOCKER_TITLE_ROI: tuple[int, int, int, int] = (460, 70, 360, 140)
+ISLAND_LOOT_LOCKER_BTN_ROI: tuple[int, int, int, int] = (480, 540, 340, 95)
+ISLAND_LOOT_LOCKER_CLAIM_FALLBACK: tuple[int, int] = (640, 591)
+
 # 好友抽屉 & 好友海岛
 ISLAND_FRIENDS_HEADER_ROI: tuple[int, int, int, int] = (120, 50, 520, 135)
 ISLAND_FRIENDS_CLEAN_TAB_POINT: tuple[int, int] = (310, 148)
@@ -102,14 +107,15 @@ ISLAND_FORMATION_BTN_ROI: tuple[int, int, int, int] = (1080, 240, 190, 260)
 ISLAND_FORMATION_COST_ROI: tuple[int, int, int, int] = (1140, 418, 120, 42)
 ISLAND_FORMATION_START_POINT: tuple[int, int] = (1188, 360)
 
-# 红叹号野怪排除区域（顶栏、左边好友标签、右上管理中心/事项一览、沙滩排球气泡、左下HUD、底栏5按钮）
+# 红叹号野怪排除区域（顶栏、左边好友标签、右上管理中心/事项一览、沙滩排球气泡、左下头像/HUD图标行、底栏5按钮）
 ISLAND_MONSTER_EXCLUDED_ZONES: tuple[tuple[int, int, int, int], ...] = (
     (0, 0, 1280, 95),
     (0, 180, 80, 480),
     (220, 105, 150, 150),
     (835, 95, 210, 175),
     (1100, 95, 180, 130),
-    (0, 470, 495, 250),
+    (0, 470, 255, 250),
+    (255, 595, 260, 125),
     (580, 565, 700, 155),
 )
 
@@ -249,6 +255,16 @@ def is_island_card_pack_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
     """判定当前是否弹出需要右划撕开的「海岛纪念卡包」提示界面。"""
     joined = _joined(entries)
     return "请用手指滑动" in joined or "滑动屏幕" in joined
+
+
+def is_island_loot_locker_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    """判定当前是否弹出海岛「战利品寄存柜」（好友助战遗留战利品收取弹窗）。"""
+    compact = "".join(_texts(entries))
+    return (
+        "战利品寄存柜" in compact
+        or ("战利品" in compact and "寄存柜" in compact)
+        or "好友帮助数量" in compact
+    )
 
 
 def is_island_friends_drawer_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
@@ -1271,6 +1287,30 @@ def island_todo_claim_circle_point(label_point: tuple[int, int]) -> tuple[int, i
     return int(label_point[0]), max(55, int(label_point[1]) - 32)
 
 
+def find_island_loot_locker_claim_point(entries: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
+    """在战利品寄存柜底部按钮区定位「一键收取」中心，未命中时返回标定坐标。"""
+    for kw in ("一键收取", "键收取", "一键领取"):
+        for e in entries:
+            if not isinstance(e, Mapping):
+                continue
+            txt = _clean_text(e.get("text"))
+            if kw in txt:
+                pt = _entry_center(e)
+                if pt is not None:
+                    return pt
+    for e in entries:
+        if not isinstance(e, Mapping):
+            continue
+        txt = _clean_text(e.get("text"))
+        if not txt or "退出" in txt or "空白" in txt:
+            continue
+        if "收取" in txt or "领取" in txt:
+            pt = _entry_center(e)
+            if pt is not None:
+                return pt
+    return ISLAND_LOOT_LOCKER_CLAIM_FALLBACK
+
+
 def find_friend_list_visit_points(list_entries: Sequence[Mapping[str, Any]]) -> list[tuple[int, int]]:
     """从好友列表提取每行「访问」按钮坐标（按纵坐标从上到下排序）。"""
     pts: list[tuple[int, int]] = []
@@ -1401,16 +1441,16 @@ def detect_island_monster_tap_points(
     g = sub[:, :, 1].astype(np.int16)
     r = sub[:, :, 2].astype(np.int16)
 
-    # 珊瑚粉红 [!!] 徽章精确色彩掩码，排除西瓜/红木/救生圈与低饱和粉发噪声
+    # 珊瑚粉红 & 淡草莓粉 [!!] 徽章精确色彩掩码，排除西瓜/红木/救生圈与低饱和粉发噪声
     red_mask = (
         (r >= 220)
         & (g >= 90)
-        & (g <= 165)
+        & (g <= 198)
         & (b >= 85)
-        & (b <= 165)
+        & (b <= 208)
         & (np.abs(g - b) <= 28)
-        & ((r - g) >= 75)
-        & ((r - b) >= 75)
+        & ((r - g) >= 50)
+        & ((r - b) >= 42)
     )
     # 薰衣草蓝紫 [!!] 徽章色彩掩码，排除天空/海水/蓝屋顶(G-R偏高)与白墙灰影
     purple_mask = (
@@ -1461,11 +1501,11 @@ def detect_island_monster_tap_points(
                             stack.append((ny, nx))
 
             area_720 = pixels * cell_area_720
-            if area_720 < 250.0 or area_720 > 12000.0:
+            if area_720 < 220.0 or area_720 > 12000.0:
                 continue
             bw = (max_x - min_x + 1) * step * sx
             bh = (max_y - min_y + 1) * step * sy
-            if bw < 20.0 or bh < 20.0 or bw > 140.0 or bh > 140.0:
+            if bw < 18.0 or bh < 18.0 or bw > 140.0 or bh > 140.0:
                 continue
             aspect = bw / max(1.0, bh)
             if aspect < 0.55 or aspect > 1.55:

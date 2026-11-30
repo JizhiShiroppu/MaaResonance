@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import time
 import traceback
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 import webbrowser
 
 from maa.agent.agent_server import AgentServer
@@ -335,6 +335,11 @@ def _prison_state_path_for_uid(uid: str) -> Path:
     return ROOT_PATH / "config" / "planning" / f"prison_state_{_safe_uid_filename(uid)}.json"
 
 
+def _is_release_report_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, Mapping))
+    return any(kw in joined for kw in ("日报", "刑满", "毕业", "改造"))
+
+
 def _poll_prison_overview(
     context: Context,
     prefix: str,
@@ -343,12 +348,13 @@ def _poll_prison_overview(
     max_checks: int = 6,
     diag: PrisonDiagnosticRecorder | None = None,
 ) -> tuple[bool, bool]:
-    """轮询等待进入整顿中心总览，遇到「越狱报告」弹窗时自动点空白区域关闭并继续等待，返回 (entered, aborted)。"""
+    """轮询等待进入整顿中心总览，遇到「越狱报告 / 刑满释放日报 / 获得物品」弹窗时自动点空白区域关闭并继续等待，返回 (entered, aborted)。"""
     if initial_delay > 0 and not sleep_with_stop(context, initial_delay):
         return False, True
 
     normal_checks = 0
     breakout_dismissed = 0
+    reward_dismissed = 0
     while normal_checks < max_checks:
         if is_stopping(context):
             return False, True
@@ -361,23 +367,25 @@ def _poll_prison_overview(
         if is_prison_overview_entries(top, dock):
             return True, False
 
-        if breakout_dismissed < 3:
+        if breakout_dismissed < 5:
             modal_entries = ocr_roi(
                 context,
                 frame,
                 f"{prefix}Breakout{normal_checks}_{breakout_dismissed}",
                 PRISON_BREAKOUT_MODAL_ROI,
             )
-            if is_prison_breakout_modal_entries(modal_entries):
+            if is_prison_breakout_modal_entries(top) or is_prison_breakout_modal_entries(modal_entries):
                 breakout_dismissed += 1
+                is_release = _is_release_report_entries(list(top) + list(modal_entries))
+                modal_label = "刑满释放日报" if is_release else "越狱报告"
                 if diag is not None:
                     diag.record(
                         "entry",
                         "breakout_modal_dismissed",
-                        "检测到整顿中心越狱报告弹窗，已点击空白区域关闭",
-                        data={"attempt": breakout_dismissed},
+                        f"检测到整顿中心{modal_label}弹窗，已点击空白区域关闭",
+                        data={"attempt": breakout_dismissed, "kind": "release_report" if is_release else "breakout"},
                     )
-                print("[PrisonPlan] 检测到整顿中心越狱报告弹窗，点击空白区域退出...", flush=True)
+                print(f"[PrisonPlan] 检测到整顿中心{modal_label}弹窗，点击空白区域退出...", flush=True)
                 if not tap_point(
                     context,
                     f"{prefix}BreakoutDismiss{breakout_dismissed}",
@@ -385,6 +393,42 @@ def _poll_prison_overview(
                 ):
                     return False, True
                 if not sleep_with_stop(context, 0.9):
+                    return False, True
+                continue
+
+        if reward_dismissed < 3:
+            reward_entries = list(
+                ocr_roi(
+                    context,
+                    frame,
+                    f"{prefix}EntryReward{normal_checks}_{reward_dismissed}",
+                    PRISON_CLAIM_REWARD_ROI,
+                )
+            )
+            reward_entries.extend(
+                ocr_roi(
+                    context,
+                    frame,
+                    f"{prefix}EntryTip{normal_checks}_{reward_dismissed}",
+                    PRISON_TOOLTIP_EXIT_ROI,
+                )
+            )
+            if is_prison_reward_popup_entries(reward_entries):
+                reward_dismissed += 1
+                if diag is not None:
+                    diag.record(
+                        "entry",
+                        "entry_reward_dismissed",
+                        "检测到整顿中心入场结算奖励弹窗，已点击空白区域关闭",
+                        data={"attempt": reward_dismissed},
+                    )
+                if not tap_point(
+                    context,
+                    f"{prefix}EntryRewardDismiss{reward_dismissed}",
+                    PRISON_BREAKOUT_DISMISS_POINT,
+                ):
+                    return False, True
+                if not sleep_with_stop(context, 0.75):
                     return False, True
                 continue
 
@@ -5070,14 +5114,39 @@ class PrisonPlanScanAction(CustomAction):
 
         if not in_prison:
             init_breakout = ocr_roi(context, first_img, f"{prefix}InitBreakout", PRISON_BREAKOUT_MODAL_ROI)
-            if is_prison_breakout_modal_entries(init_breakout):
-                diag.record("entry", "breakout_modal_dismissed", "启动时检测到整顿中心越狱报告弹窗，已点击空白区域关闭")
-                print("[PrisonPlan] 启动时检测到越狱报告弹窗，点击空白区域退出...", flush=True)
+            if is_prison_breakout_modal_entries(init_breakout) or is_prison_breakout_modal_entries(top_entries):
+                is_release = _is_release_report_entries(list(top_entries) + list(init_breakout))
+                modal_label = "刑满释放日报" if is_release else "越狱报告"
+                diag.record(
+                    "entry",
+                    "breakout_modal_dismissed",
+                    f"启动时检测到整顿中心{modal_label}弹窗，已点击空白区域关闭",
+                    data={"kind": "release_report" if is_release else "breakout"},
+                )
+                print(f"[PrisonPlan] 启动时检测到{modal_label}弹窗，点击空白区域退出...", flush=True)
                 if tap_point(context, f"{prefix}InitBreakoutDismiss", PRISON_BREAKOUT_DISMISS_POINT):
                     entered_after, aborted_after = _poll_prison_overview(
                         context,
                         f"{prefix}InitBreakoutAfter",
                         initial_delay=0.9,
+                        max_checks=4,
+                        diag=diag,
+                    )
+                    if aborted_after:
+                        return CustomAction.RunResult(success=False)
+                    if entered_after:
+                        in_prison = True
+
+        if not in_prison:
+            init_reward = list(ocr_roi(context, first_img, f"{prefix}InitReward", PRISON_CLAIM_REWARD_ROI))
+            init_reward.extend(ocr_roi(context, first_img, f"{prefix}InitTip", PRISON_TOOLTIP_EXIT_ROI))
+            if is_prison_reward_popup_entries(init_reward):
+                diag.record("entry", "entry_reward_dismissed", "启动时检测到整顿中心结算奖励弹窗，已点击空白区域关闭")
+                if tap_point(context, f"{prefix}InitRewardDismiss", PRISON_BREAKOUT_DISMISS_POINT):
+                    entered_after, aborted_after = _poll_prison_overview(
+                        context,
+                        f"{prefix}InitRewardAfter",
+                        initial_delay=0.75,
                         max_checks=4,
                         diag=diag,
                     )

@@ -14,7 +14,7 @@ from maa_resonance.logic.planning.prison_planner import PrisonPlanReport
 PRISON_TOP_BAR_ROI: tuple[int, int, int, int] = (0, 0, 1280, 96)
 PRISON_OVERVIEW_GRID_ROI: tuple[int, int, int, int] = (0, 88, 1280, 565)
 PRISON_BOTTOM_DOCK_ROI: tuple[int, int, int, int] = (0, 555, 760, 150)
-PRISON_BREAKOUT_MODAL_ROI: tuple[int, int, int, int] = (270, 30, 740, 170)
+PRISON_BREAKOUT_MODAL_ROI: tuple[int, int, int, int] = (270, 12, 740, 190)
 
 PRISON_BACK_POINT: tuple[int, int] = (75, 40)
 PRISON_BREAKOUT_DISMISS_POINT: tuple[int, int] = (120, 360)
@@ -28,6 +28,13 @@ PRISON_BREAKOUT_KEYWORDS: tuple[str, ...] = (
     "越狱成功",
     "越狱失败",
     "BREAKOUT",
+    "整顿中心日报",
+    "刑满释放",
+    "囚犯刑满",
+    "光荣毕业",
+    "改造心得",
+    "改造所得",
+    "留下了改造",
 )
 
 PRISON_PAN_SWIPES: tuple[tuple[str, tuple[int, int], tuple[int, int]], ...] = (
@@ -341,6 +348,8 @@ def is_prison_overview_entries(
     dock_entries: Sequence[Mapping[str, Any]],
 ) -> bool:
     """判定当前界面是否为整顿中心（监狱）总览界面，严防误判左抽屉、3D 房间内景或房间放大聚焦态。"""
+    if is_prison_breakout_modal_entries(top_entries):
+        return False
     dock_text = "".join(_clean_text(e.get("text")) for e in dock_entries if isinstance(e, Mapping))
     top_text = "".join(_clean_text(e.get("text")) for e in top_entries if isinstance(e, Mapping))
     all_text = f"{top_text}{dock_text}"
@@ -381,7 +390,7 @@ def is_prison_room_zoomed_entries(
 
 
 def is_prison_breakout_modal_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
-    """判定当前是否弹出「整顿中心 越狱报告」模态弹窗（严禁单独用整顿中心或禁闭室触发）。"""
+    """判定当前是否弹出「整顿中心 越狱报告 / 整顿中心日报（刑满释放报告）」模态弹窗（严禁单独用整顿中心或禁闭室触发）。"""
     joined = "".join(_clean_text(e.get("text")) for e in entries if isinstance(e, Mapping)).upper()
     if not joined:
         return False

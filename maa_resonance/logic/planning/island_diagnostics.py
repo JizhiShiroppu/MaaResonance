@@ -10,7 +10,7 @@ import sys
 import time
 from typing import Any, Mapping
 
-from maa_resonance.logic.planning.prison_diagnostics import (
+from maa_resonance.logic.planning.diagnostics_common import (
     DEFAULT_MAX_DIAG_FILES,
     MAX_DIAG_SCREENSHOTS,
     VALID_DIAG_EXPORT_MODES,

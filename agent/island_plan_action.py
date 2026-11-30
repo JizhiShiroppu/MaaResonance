@@ -68,6 +68,8 @@ from maa_resonance.logic.planning import (
     ISLAND_INVEST_REMAINING_ROI,
     ISLAND_INVEST_SUMMARY_ROI,
     ISLAND_LEFT_HUD_ROI,
+    ISLAND_LOOT_LOCKER_BTN_ROI,
+    ISLAND_LOOT_LOCKER_TITLE_ROI,
     ISLAND_OPS_COINS_ROI,
     ISLAND_OPS_COLLECT_POINT,
     ISLAND_OPS_FOOTER_ROI,
@@ -106,6 +108,7 @@ from maa_resonance.logic.planning import (
     detect_island_monster_tap_points,
     evaluate_island_expand_safe,
     find_friend_list_visit_points,
+    find_island_loot_locker_claim_point,
     find_island_todo_claim_points,
     find_island_trash_collect_point,
     format_island_mxu_summary,
@@ -119,6 +122,7 @@ from maa_resonance.logic.planning import (
     is_island_expand_modal_entries,
     is_island_formation_entries,
     is_island_friends_drawer_entries,
+    is_island_loot_locker_entries,
     is_island_main_entries,
     is_island_ops_invest_entries,
     is_island_ops_overview_entries,
@@ -1494,6 +1498,50 @@ def _try_enter_and_fight_monster(
     return True, won, reason
 
 
+def _handle_island_loot_locker_if_present(
+    context: Context,
+    frame: Any,
+    prefix: str,
+    *,
+    state: _IslandExecState | None = None,
+    diag: IslandDiagnosticRecorder | None = None,
+) -> tuple[bool, bool]:
+    """检测点左下浣熊后是否弹出「战利品寄存柜」，命中则自动点「一键收取」并清理后续奖励弹窗，返回 (handled, aborted)。"""
+    if context is None or frame is None:
+        return False, False
+    title_e = ocr_roi(context, frame, f"{prefix}LockerTitle", ISLAND_LOOT_LOCKER_TITLE_ROI)
+    if not is_island_loot_locker_entries(title_e):
+        return False, False
+
+    btn_e = ocr_roi(context, frame, f"{prefix}LockerBtns", ISLAND_LOOT_LOCKER_BTN_ROI)
+    claim_pt = find_island_loot_locker_claim_point(btn_e)
+    _capture_diag(diag, f"loot_locker_{prefix}", frame)
+    if not tap_point(context, f"{prefix}Claim", claim_pt):
+        return True, True
+    if not sleep_with_stop(context, 0.9):
+        return True, True
+    if not dismiss_reward_popup_if_present(context, f"{prefix}Reward"):
+        return True, True
+    _, pack_ok = _handle_island_card_pack_if_present(context, f"{prefix}Pack", diag=diag)
+    if not pack_ok:
+        return True, True
+    _ensure_on_island_main(context, f"{prefix}Back")
+
+    detail = f"检测到战利品寄存柜，已点击「一键收取」({claim_pt[0]}, {claim_pt[1]})"
+    if state is not None:
+        state.executed.append(
+            IslandActionOutcome(
+                stage="clear_own_monsters",
+                action_type="claim_loot_locker",
+                target="战利品寄存柜",
+                status="executed",
+                detail=detail,
+            )
+        )
+    _record_diag(diag, "clear_own_monsters", "loot_locker_claimed", detail, data={"tap_point": list(claim_pt)})
+    return True, is_stopping(context)
+
+
 def _exec_clear_own_monsters(
     context: Context,
     prefix: str,
@@ -1527,9 +1575,10 @@ def _exec_clear_own_monsters(
 
     cleared = 0
     consecutive_misses = 0
+    loot_claims = 0
     live_cnt: int | None = int(active_monsters)
     pan_dir_idx = 0
-    max_attempts = max(max_fights + 6, max_fights * 2 + 4)
+    max_attempts = max(max_fights + 8, max_fights * 2 + 6)
     for idx in range(max_attempts):
         if cleared >= max_fights:
             break
@@ -1544,7 +1593,7 @@ def _exec_clear_own_monsters(
                 _record_diag(diag, "clear_own_monsters", "hud_zero", "主界面 HUD 怪物数量已归零，停止清怪")
                 break
         miss_limit = 5 if (live_cnt is not None and live_cnt > 0) else 3
-        # 点左下浣熊图标让镜头自动居中一只怪（02 岛等跨区飞行需 1.25s 稳定）
+        # 点左下浣熊图标让镜头自动居中一只怪（若好友助战留有战利品会先弹出「战利品寄存柜」）
         if not tap_point(context, f"{prefix}CenterMonster{idx}", ISLAND_RACCOON_BTN_POINT):
             break
         if not sleep_with_stop(context, 1.25):
@@ -1552,6 +1601,34 @@ def _exec_clear_own_monsters(
         frame = safe_screencap(context)
         if frame is None:
             break
+        if loot_claims < 2:
+            locker_handled, locker_aborted = _handle_island_loot_locker_if_present(
+                context,
+                frame,
+                f"{prefix}Locker{idx}",
+                state=state,
+                diag=diag,
+            )
+            if locker_aborted:
+                break
+            if locker_handled:
+                loot_claims += 1
+                continue
+        elif context is not None and is_island_loot_locker_entries(
+            ocr_roi(context, frame, f"{prefix}LockerLimitChk{idx}", ISLAND_LOOT_LOCKER_TITLE_ROI)
+        ):
+            _record_diag(
+                diag,
+                "clear_own_monsters",
+                "loot_locker_retry_limit",
+                "战利品寄存柜连续收取后仍存在，退出弹窗继续",
+                level="WARNING",
+            )
+            _ensure_on_island_main(context, f"{prefix}LockerLimitBack{idx}")
+            consecutive_misses += 1
+            if consecutive_misses >= miss_limit:
+                break
+            continue
         pts = detect_island_monster_tap_points(frame)
         if not pts and not is_stopping(context):
             if sleep_with_stop(context, 0.65):
@@ -1921,6 +1998,15 @@ def _visit_friends_pass(
                     consecutive_misses += 1
                     _capture_diag(diag, f"friend_mob_empty_{v_idx}", m_img)
                     _dismiss_tooltip_and_restore(context, f"{prefix}HelpEmptyRst{v_idx}", is_friend_island=True)
+                    if consecutive_misses == 2 and not is_stopping(context):
+                        swipe_points(
+                            context,
+                            f"{prefix}HelpPan{v_idx}",
+                            (920, 380),
+                            (360, 380),
+                            duration=450,
+                        )
+                        sleep_with_stop(context, 0.6)
                     continue
                 entered, won, reason = _try_enter_and_fight_monster(
                     context,

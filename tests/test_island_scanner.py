@@ -3,10 +3,12 @@ import unittest
 import numpy as np
 
 from maa_resonance.logic.planning import (
+    ISLAND_LOOT_LOCKER_CLAIM_FALLBACK,
     choose_best_island_invest_card,
     detect_island_monster_tap_points,
     evaluate_island_expand_safe,
     find_friend_list_visit_points,
+    find_island_loot_locker_claim_point,
     find_island_todo_claim_points,
     find_island_trash_collect_point,
     is_free_island_formation_entries,
@@ -17,6 +19,7 @@ from maa_resonance.logic.planning import (
     is_island_expand_modal_entries,
     is_island_formation_entries,
     is_island_friends_drawer_entries,
+    is_island_loot_locker_entries,
     is_island_main_entries,
     is_island_ops_invest_entries,
     is_island_ops_overview_entries,
@@ -424,6 +427,30 @@ class IslandScannerTest(unittest.TestCase):
         self.assertTrue(620 <= pts[0][0] <= 660)
         self.assertTrue(440 <= pts[0][1] <= 475)
         self.assertGreaterEqual(pts[1][0], 1200)
+
+    def test_monster_detector_pastel_pink_small_badge_and_foreground_hud_boundary(self):
+        # 回放 2026-11-30 17:03 实机漏检两帧：淡草莓粉 BGR=(185, 172, 250) + 前景沙滩 (420, 501) + 左下 HUD 边界保护
+        img = np.full((720, 1280, 3), 210, dtype=np.uint8)
+        # 1) 远景淡草莓粉小徽章 (cx=562, cy=400, w=38, h=42)
+        img[379:421, 543:581] = (185, 172, 250)
+        img[386:412, 558:566] = (248, 248, 248)
+        # 2) 近景前景沙滩淡粉红徽章 (cx=420, cy=501, 位于旧左下排除区 470..595 内、真实 HUD y>=595 上方)
+        img[466:536, 390:450] = (185, 172, 250)
+        img[478:520, 415:425] = (248, 248, 248)
+        # 3) 负样本：左下 HUD 图标行内部同色噪声 (cx=350, cy=640) 必须被排除
+        img[620:660, 330:370] = (185, 172, 250)
+        img[627:650, 346:354] = (248, 248, 248)
+        # 4) 负样本：低饱和浅粉发饰 / 无白叹号装饰块
+        img[200:250, 760:810] = (190, 180, 238)
+
+        pts = detect_island_monster_tap_points(img)
+        self.assertEqual(len(pts), 2)
+        # 远景更近中央 640，排首位
+        self.assertTrue(552 <= pts[0][0] <= 572)
+        self.assertTrue(440 <= pts[0][1] <= 470)
+        # 近景沙滩怪在第二个候选且不落入左下 HUD
+        self.assertTrue(410 <= pts[1][0] <= 430)
+        self.assertTrue(500 <= pts[1][1] <= 565)
 
 
 class IslandPlanActionSocialAndRetryTests(unittest.TestCase):
@@ -1249,6 +1276,138 @@ class IslandStage2PolishAndStage3ATests(unittest.TestCase):
         self.assertIn(("PaidTPaidBack0", ISLAND_BACK_POINT), tapped_paid)
         self.assertNotIn(ISLAND_SKY_DISMISS_POINT, [pt for _, pt in tapped_paid])
         self.assertTrue(any(ev["event"] == "non_zero_cost_formation" for ev in diag_paid.events))
+
+    def test_loot_locker_recognizer_and_clear_monsters_auto_claim(self):
+        self.assertTrue(
+            is_island_loot_locker_entries(
+                [
+                    {"box": [539, 88, 201, 39], "text": "战利品寄存柜"},
+                    {"box": [543, 165, 157, 27], "text": "好友帮助数量：2"},
+                ]
+            )
+        )
+        self.assertTrue(is_island_loot_locker_entries([{"text": "好友帮助数量：1"}]))
+        self.assertFalse(is_island_loot_locker_entries([{"text": "海岛管理中心"}]))
+
+        pt = find_island_loot_locker_claim_point(
+            [
+                {"box": [638, 580, 73, 23], "text": "键收取"},
+                {"box": [601, 672, 109, 19], "text": "触碰空白区域退出"},
+            ]
+        )
+        self.assertEqual(pt, (674, 592))
+        self.assertEqual(
+            find_island_loot_locker_claim_point([{"box": [601, 672, 109, 19], "text": "触碰空白区域退出"}]),
+            ISLAND_LOOT_LOCKER_CLAIM_FALLBACK,
+        )
+
+        try:
+            import agent.island_plan_action as ipa
+        except ModuleNotFoundError:
+            self.skipTest("maafw is not installed")
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from maa_resonance.logic.planning import ISLAND_RACCOON_BTN_POINT, IslandDiagnosticRecorder
+
+        dummy_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+        ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False))
+
+        # 1) 首次点浣熊弹「战利品寄存柜」-> 自动点「键收取」-> 不消耗失手次数 -> 第二轮居中并清怪成功
+        state_a = ipa._IslandExecState()
+        diag_a = IslandDiagnosticRecorder(export_mode="log_only")
+        phase_a = {"step": "locker"}
+        taps_a: list[tuple[str, tuple[int, int]]] = []
+
+        def fake_tap_a(_ctx, name: str, tap_pt):
+            taps_a.append((name, (int(tap_pt[0]), int(tap_pt[1]))))
+            if "Locker0Claim" in name:
+                phase_a["step"] = "monster"
+            return True
+
+        def fake_ocr_a(_ctx, _img, node_name: str, _roi):
+            if phase_a["step"] == "locker":
+                if "LockerTitle" in node_name:
+                    return [{"box": [539, 88, 201, 39], "text": "战利品寄存柜"}]
+                if "LockerBtns" in node_name:
+                    return [
+                        {"box": [638, 580, 73, 23], "text": "键收取"},
+                        {"box": [601, 672, 109, 19], "text": "触碰空白区域退出"},
+                    ]
+            return []
+
+        with (
+            patch.object(ipa, "safe_screencap", return_value=dummy_img),
+            patch.object(ipa, "sleep_with_stop", return_value=True),
+            patch.object(ipa, "is_stopping", return_value=False),
+            patch.object(ipa, "_ensure_on_island_main", return_value=True),
+            patch.object(ipa, "_read_live_own_monster_count", return_value=1),
+            patch.object(ipa, "dismiss_reward_popup_if_present", return_value=True),
+            patch.object(ipa, "_handle_island_card_pack_if_present", return_value=(False, True)),
+            patch.object(ipa, "tap_point", side_effect=fake_tap_a),
+            patch.object(ipa, "ocr_roi", side_effect=fake_ocr_a),
+            patch.object(
+                ipa,
+                "detect_island_monster_tap_points",
+                side_effect=lambda _img: [(640, 420)] if phase_a["step"] == "monster" else [],
+            ),
+            patch.object(ipa, "_try_enter_and_fight_monster", return_value=(True, True, "ok")),
+        ):
+            cleared_a = ipa._exec_clear_own_monsters(
+                ctx,
+                "LockerMob",
+                max_fights=1,
+                stability_current=74,
+                stability_max=200,
+                active_monsters=1,
+                state=state_a,
+                diag=diag_a,
+            )
+
+        self.assertEqual(cleared_a, 1)
+        self.assertIn(("LockerMobLocker0Claim", (674, 592)), taps_a)
+        self.assertEqual([t for _, t in taps_a].count(ISLAND_RACCOON_BTN_POINT), 2)
+        self.assertTrue(any(o.action_type == "claim_loot_locker" and o.status == "executed" for o in state_a.executed))
+        self.assertTrue(any(ev["event"] == "loot_locker_claimed" for ev in diag_a.events))
+
+        # 2) 若连续 2 次领取后战利品寄存柜仍存在，第 3 次触发防死循环上限并安全退出
+        state_b = ipa._IslandExecState()
+        diag_b = IslandDiagnosticRecorder(export_mode="log_only")
+        taps_b: list[tuple[str, tuple[int, int]]] = []
+
+        def fake_ocr_always_locker(_ctx, _img, node_name: str, _roi):
+            if "LockerTitle" in node_name or "LockerLimitChk" in node_name:
+                return [{"box": [539, 88, 201, 39], "text": "战利品寄存柜"}]
+            if "LockerBtns" in node_name:
+                return [{"box": [638, 580, 73, 23], "text": "键收取"}]
+            return []
+
+        with (
+            patch.object(ipa, "safe_screencap", return_value=dummy_img),
+            patch.object(ipa, "sleep_with_stop", return_value=True),
+            patch.object(ipa, "is_stopping", return_value=False),
+            patch.object(ipa, "_ensure_on_island_main", return_value=True),
+            patch.object(ipa, "_read_live_own_monster_count", return_value=1),
+            patch.object(ipa, "dismiss_reward_popup_if_present", return_value=True),
+            patch.object(ipa, "_handle_island_card_pack_if_present", return_value=(False, True)),
+            patch.object(ipa, "tap_point", side_effect=lambda _c, n, p: taps_b.append((n, tuple(p))) or True),
+            patch.object(ipa, "ocr_roi", side_effect=fake_ocr_always_locker),
+            patch.object(ipa, "swipe_points", return_value=True),
+        ):
+            cleared_b = ipa._exec_clear_own_monsters(
+                ctx,
+                "LockerCap",
+                max_fights=1,
+                stability_current=74,
+                stability_max=200,
+                active_monsters=1,
+                state=state_b,
+                diag=diag_b,
+            )
+
+        self.assertEqual(cleared_b, 0)
+        claim_taps = [n for n, _ in taps_b if "Claim" in n]
+        self.assertEqual(len(claim_taps), 2)
+        self.assertTrue(any(ev["event"] == "loot_locker_retry_limit" for ev in diag_b.events))
 
 
 if __name__ == "__main__":

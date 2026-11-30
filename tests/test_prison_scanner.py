@@ -1104,6 +1104,106 @@ class PrisonPlanActionTests(unittest.TestCase):
                 saved_b = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
                 self.assertEqual(saved_b["prison"]["level"], 8)
 
+    def test_release_report_modal_and_reward_popup_entry_dismissal(self) -> None:
+        release_top = [
+            {"box": [364, 18, 181, 31], "text": "整顿中心日报"},
+            {"box": [365, 58, 407, 30], "text": "共有2名囚犯刑满释放并留下了改造得"},
+        ]
+        self.assertTrue(is_prison_breakout_modal_entries(release_top))
+        self.assertTrue(is_prison_breakout_modal_entries([{"text": "从整顿中心“光荣毕业”！"}]))
+        self.assertFalse(
+            is_prison_overview_entries(
+                release_top,
+                [{"box": [370, 620, 60, 20], "text": "生活技能"}],
+            )
+        )
+
+        with _real_maa_resource() as Resource:
+            if Resource is None:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            fake_img = np.zeros((720, 1280, 3), dtype=np.uint8)
+            drawer_entries = [
+                {"box": [118, 203, 41, 25], "text": "资产"},
+                {"box": [194, 207, 75, 18], "text": "64896196"},
+                {"box": [576, 648, 66, 18], "text": "整顿中心"},
+            ]
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                tmp_root = Path(tmp_dir)
+                acc_dir = tmp_root / "config" / "accounts"
+                acc_dir.mkdir(parents=True, exist_ok=True)
+                (acc_dir / "8820083699.json").write_text(
+                    json.dumps({"version": 1, "uid": "8820083699", "trade": {"available_cities": []}}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
+                stage = {"phase": "outside"}  # outside -> release_report -> reward_popup -> overview
+                taps: list[tuple[str, tuple[int, int]]] = []
+
+                def fake_tap(_ctx, name: str, pt):
+                    taps.append((name, (int(pt[0]), int(pt[1]))))
+                    if "TapDrawerPrison" in name:
+                        stage["phase"] = "release_report"
+                    elif "BreakoutDismiss" in name:
+                        stage["phase"] = "reward_popup"
+                    elif "EntryRewardDismiss" in name:
+                        stage["phase"] = "overview"
+                    return True
+
+                def fake_ocr(_ctx, _img, node_name: str, _roi):
+                    ph = stage["phase"]
+                    if node_name.endswith(("InitTop", "InitDock", "InitBreakout", "InitReward", "InitTip")):
+                        return [{"text": "桥梁管理中心"}] if node_name.endswith(("InitTop", "InitDock")) else []
+                    if ph == "release_report":
+                        if "OpenTop" in node_name or "Breakout" in node_name:
+                            return release_top
+                        return []
+                    if ph == "reward_popup":
+                        if "EntryReward" in node_name:
+                            return [{"box": [592, 183, 166, 50], "text": "获得物品"}]
+                        if "EntryTip" in node_name:
+                            return [{"box": [602, 672, 107, 19], "text": "触碰空白区域退出"}]
+                        return []
+                    if ph == "overview":
+                        if "Top" in node_name:
+                            return [{"text": "整顿中心 LV8", "box": [370, 20, 120, 28]}]
+                        if "Dock" in node_name:
+                            return [
+                                {"text": "仓库", "box": [43, 595, 60, 30]},
+                                {"text": "订单", "box": [133, 595, 60, 30]},
+                            ]
+                        if "Grid" in node_name:
+                            return [{"text": "研发中心 LV8", "box": [660, 410, 130, 28]}]
+                    return []
+
+                ctx = SimpleNamespace(
+                    tasker=SimpleNamespace(stopping=False),
+                    get_node_data=lambda name: {
+                        "PrisonPlanOptScanSubpages": {"attach": {"scan_subpages": False}},
+                        "PrisonPlanOptAutoOpenReport": {"attach": {"auto_open_report": False}},
+                    }.get(name),
+                )
+                with (
+                    patch.object(ppa, "ROOT_PATH", tmp_root),
+                    patch.object(ppa, "safe_screencap", return_value=fake_img),
+                    patch.object(ppa, "return_to_lobby", return_value=True),
+                    patch.object(ppa, "open_drawer", return_value=(fake_img, drawer_entries)),
+                    patch.object(ppa, "read_drawer_uid", return_value="8820083699"),
+                    patch.object(ppa, "ocr_roi", side_effect=fake_ocr),
+                    patch.object(ppa, "tap_point", side_effect=fake_tap),
+                    patch.object(ppa, "swipe_points", return_value=True),
+                    patch.object(ppa, "sleep_with_stop", return_value=True),
+                    patch.object(ppa, "_open_report_in_browser", return_value=True),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    res = ppa.PrisonPlanScanAction().run(ctx, SimpleNamespace(custom_action_param="{}"))
+
+                self.assertTrue(res.success)
+                self.assertIn(("PrisonPlanDrawerEnterBreakoutDismiss1", PRISON_BREAKOUT_DISMISS_POINT), taps)
+                self.assertIn(("PrisonPlanDrawerEnterEntryRewardDismiss1", PRISON_BREAKOUT_DISMISS_POINT), taps)
+                saved = json.loads((tmp_root / "config" / "planning" / "prison_state_8820083699.json").read_text(encoding="utf-8"))
+                self.assertEqual(saved["prison"]["level"], 8)
+
 
 class PrisonPlanIntegrationTests(unittest.TestCase):
     def test_pipeline_task_and_subprocess_registration(self) -> None:

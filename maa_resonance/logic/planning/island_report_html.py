@@ -11,7 +11,7 @@ from maa_resonance.logic.planning.island_planner import (
     IslandRecommendation,
     IslandRunReceipt,
 )
-from maa_resonance.logic.planning.prison_diagnostics import mask_uid
+from maa_resonance.logic.planning.diagnostics_common import mask_uid
 
 
 def _e(value: Any) -> str:

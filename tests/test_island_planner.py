@@ -22,7 +22,7 @@ from maa_resonance.logic.planning import (
     save_account_snapshot_sections,
     snapshot_from_account_payload,
 )
-from maa_resonance.logic.planning.prison_diagnostics import sanitize_text_for_export
+from maa_resonance.logic.planning.diagnostics_common import sanitize_text_for_export
 
 
 class IslandPlannerTest(unittest.TestCase):

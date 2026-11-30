@@ -3718,6 +3718,10 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
             find_workshop_event_or_heal_button([{"text": "救治", "box": [325, 670, 44, 22]}]),
             ((347, 633), "heal"),
         )
+        self.assertEqual(
+            find_workshop_event_or_heal_button([{"text": "医疗处理", "box": [311, 674, 74, 19]}]),
+            ((348, 636), "heal"),
+        )
         self.assertEqual(find_workshop_event_or_heal_button([{"text": "订单记录", "box": [220, 674, 65, 18]}]), (None, "none"))
 
         self.assertEqual(

@@ -108,7 +108,7 @@ WORKSHOP_1_FALLBACK: tuple[int, int] = (950, 260)
 WORKSHOP_2_FALLBACK: tuple[int, int] = (950, 150)
 WORKSHOP_ENTER_PROD_POINT: tuple[int, int] = (1227, 634)
 WORKSHOP_INTERIOR_CHECK_ROI: tuple[int, int, int, int] = (960, 585, 315, 115)
-WORKSHOP_INTERIOR_EVENT_ROI: tuple[int, int, int, int] = (285, 585, 165, 120)
+WORKSHOP_INTERIOR_EVENT_ROI: tuple[int, int, int, int] = (285, 585, 225, 120)
 WORKSHOP_INTERIOR_EVENT_FALLBACK: tuple[int, int] = (347, 635)
 DORM_HEAL_ALL_ROI: tuple[int, int, int, int] = (1020, 615, 250, 90)
 DORM_HEAL_ALL_FALLBACK: tuple[int, int] = (1148, 656)
@@ -1698,7 +1698,7 @@ def is_constructing_bubble_entries(bubble_entries: Sequence[Mapping[str, Any]]) 
 def find_workshop_event_or_heal_button(
     entries: Sequence[Mapping[str, Any]],
 ) -> tuple[Optional[tuple[int, int]], str]:
-    """扫描 WORKSHOP_INTERIOR_EVENT_ROI（订单记录右侧第 4 槽），识别车间「事件处理」或同位「治疗/救治」图标中心。"""
+    """扫描 WORKSHOP_INTERIOR_EVENT_ROI（订单记录右侧第 4/5 槽），识别车间「事件处理」或「医疗处理 / 治疗 / 救治」图标中心。"""
     merged = _safe_merge(entries, max_gap_x=10, max_row_diff=12.0)
     for entry in merged:
         text = _clean_text(entry.get("text"))
@@ -1709,7 +1709,7 @@ def find_workshop_event_or_heal_button(
             return pt, "event"
     for entry in merged:
         text = _clean_text(entry.get("text"))
-        if any(kw in text for kw in ("全部治疗", "治疗", "救治")):
+        if any(kw in text for kw in ("医疗处理", "医疗", "全部治疗", "治疗", "救治")):
             pt = _entry_center(entry) or WORKSHOP_INTERIOR_EVENT_FALLBACK
             if pt[1] >= 650:
                 pt = (pt[0], max(615, pt[1] - 48))
