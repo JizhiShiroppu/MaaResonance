@@ -267,6 +267,17 @@ class PrisonAutoParsersTests(unittest.TestCase):
         self.assertEqual(parse_predeposit_balance([{"text": "铁盟币存量"}, {"text": "0"}]), 0)
         self.assertEqual(parse_predeposit_balance([{"text": "500,000"}]), 500_000)
         self.assertEqual(parse_predeposit_modal_qty([{"text": "1 / 2500000"}]), (1, 2_500_000))
+        self.assertEqual(
+            parse_predeposit_modal_qty([{"text": "49953712257257"}], expected_max=2_257_257),
+            (499_537, 2_257_257),
+        )
+        self.assertEqual(
+            parse_predeposit_modal_qty([{"text": "499537|2257257"}], expected_max=2_257_257),
+            (499_537, 2_257_257),
+        )
+        self.assertIsNone(parse_predeposit_modal_qty([{"text": "49953712257257"}]))
+        self.assertIsNone(parse_predeposit_modal_qty([{"text": "999999912257257"}], expected_max=2_257_257))
+        self.assertIsNone(parse_predeposit_modal_qty([{"text": "012257257"}], expected_max=2_257_257))
         self.assertGreater(compute_predeposit_slider_x(500_000, 2_500_000), 506)
         self.assertEqual(compute_predeposit_slider_x(5_000_000, 2_500_000), 773)
 
@@ -937,7 +948,7 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
                     auto_scope="full_safe",
                     prefix="RegIso_",
                 )
-            self.assertEqual(ran, ["wh", "raw", "bld", "shop", "prod"])
+            self.assertEqual(ran, ["wh", "raw", "prod", "bld", "shop"])
             self.assertTrue(any(o.status == "failed" and o.action_type == "order_deliver" for o in receipt.skipped))
 
     def test_pan_and_find_room_checks_current_screen_before_swiping(self) -> None:
@@ -3153,20 +3164,21 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
             self.assertFalse(any("WhConfirm" in n for n in taps_over))
             self.assertTrue(any("WhCancelOverBudget" in n for n in taps_over))
 
-            # 6. 全流程阶段执行顺序：领奖 -> 入住 -> 财务 -> 扩仓 -> 原料 -> 升级 -> 兑换 -> 生产 -> 交单
+            # 6. 全流程阶段执行顺序：领奖 -> 扩仓 -> 入住 -> 财务 -> 原料 -> 生产收成与排产 -> 收成后交单 -> 建筑跟升 -> 兑换 -> 采购站
             order_trace: list[str] = []
             with (
                 mock.patch.object(ppa, "is_stopping", return_value=False),
                 mock.patch.object(ppa, "_ensure_on_prison_overview", return_value=True),
                 mock.patch.object(ppa, "_exec_claim_todo_tasks", side_effect=lambda *a: order_trace.append("todo")),
+                mock.patch.object(ppa, "_exec_deliver_orders", side_effect=lambda *a: order_trace.append("ord")),
                 mock.patch.object(ppa, "_exec_checkin_prisoners", side_effect=lambda *a: order_trace.append("checkin")),
                 mock.patch.object(ppa, "_exec_ensure_finance_auto_refill", side_effect=lambda *a: order_trace.append("fin")),
                 mock.patch.object(ppa, "_exec_expand_warehouses_coins_only", side_effect=lambda *a: order_trace.append("wh")),
+                mock.patch.object(ppa, "_exec_purchase_station_safe", side_effect=lambda *a: order_trace.append("pur")),
                 mock.patch.object(ppa, "_exec_predeposit_raw_workshops", side_effect=lambda *a: order_trace.append("raw")),
                 mock.patch.object(ppa, "_exec_upgrade_core_buildings", side_effect=lambda *a: order_trace.append("bld")),
                 mock.patch.object(ppa, "_exec_exchange_rush_recipes", side_effect=lambda *a: order_trace.append("shop")),
                 mock.patch.object(ppa, "_exec_start_workshop_production", side_effect=lambda *a: order_trace.append("prod")),
-                mock.patch.object(ppa, "_exec_deliver_orders", side_effect=lambda *a: order_trace.append("ord")),
             ):
                 ppa._execute_safe_auto_actions(
                     _FakeCtx(),
@@ -3176,7 +3188,7 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
                     auto_scope="full_safe",
                     prefix="OrdSeq_",
                 )
-            self.assertEqual(order_trace, ["todo", "checkin", "fin", "wh", "raw", "bld", "shop", "prod", "ord"])
+            self.assertEqual(order_trace, ["todo", "wh", "checkin", "fin", "raw", "prod", "ord", "bld", "shop", "pur"])
 
     def test_prison_lag_redundancy_and_page_identity_guards(self) -> None:
         from unittest import mock
@@ -4362,6 +4374,763 @@ class PrisonLiveLogRegressionTests(unittest.TestCase):
 
         self.assertTrue(dismissed)
         self.assertEqual(tip_taps, [("OvfTip_WhOverflowCancel", (345, 502))])
+
+    def test_lv21_live_capture_redesign_regressions(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            PRISON_DOCK_PURCHASE_FALLBACK,
+            PROD_CONFIRM_START_POINT,
+            PROD_EXPAND_BTN_POINT,
+            ROOM_BUILD_NEXT_NODE_POINT,
+            WORKSHOP_NAV_INTERIOR_POINT,
+            AccountSnapshot,
+            PrisonOrder,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            find_all_production_recipe_card_points,
+            merge_prison_grid_scans,
+            parse_exchange_shop_recipe_rows,
+            parse_prison_grid_buildings,
+            parse_production_duration_buttons,
+            parse_production_power_overflow,
+            parse_purchase_station_cards,
+            parse_single_order_card,
+            parse_weekly_order_card,
+            parse_workshop_nav_modal,
+            plan_prison,
+        )
+
+        # 1. 日常订单黄色按钮粘连库存 + 同名槽位库存同步 + 周单解析
+        card4 = parse_single_order_card(
+            [{"text": "羊毛布料", "box": [550, 180, 90, 26]}, {"text": "180", "box": [820, 250, 60, 28]}],
+            [{"text": "195交付订单", "box": [780, 610, 190, 34]}],
+        )
+        self.assertIsNotNone(card4)
+        assert card4 is not None
+        self.assertTrue(card4["deliverable"])
+        self.assertEqual(card4["stock_owned"], 195)
+
+        wk_del = parse_weekly_order_card(
+            [
+                {"text": "灯芯绒", "box": [550, 210, 80, 26]},
+                {"text": "60/1200", "box": [920, 190, 90, 26]},
+                {"text": "推荐研发中心等级：LV12", "box": [520, 440, 200, 26]},
+            ],
+            [{"text": "80交付订单", "box": [820, 490, 150, 32]}],
+            [{"text": "已接受订单数量 1/3", "box": [1100, 120, 120, 26]}],
+        )
+        self.assertIsNotNone(wk_del)
+        assert wk_del is not None
+        self.assertEqual(wk_del["action_mode"], "deliver")
+        self.assertEqual(wk_del["stock_owned"], 80)
+        self.assertEqual(wk_del["accepted_count"], 1)
+        self.assertEqual(wk_del["recommended_research_level"], 12)
+
+        wk_acc = parse_weekly_order_card(
+            [
+                {"text": "天鹅绒椅披", "box": [550, 210, 110, 26]},
+                {"text": "0/1200", "box": [920, 190, 90, 26]},
+                {"text": "LV52", "box": [560, 450, 60, 26]},
+            ],
+            [{"text": "0", "box": [860, 505, 20, 24]}, {"text": "接受订单", "box": [930, 495, 90, 30]}],
+            [{"text": "1/3", "box": [1140, 140, 40, 24]}],
+        )
+        self.assertIsNotNone(wk_acc)
+        assert wk_acc is not None
+        self.assertEqual(wk_acc["action_mode"], "accept")
+        self.assertEqual(wk_acc["recommended_research_level"], 52)
+
+        # 2. 商店配方「已兑换完」+ 滚动Y偏移行动态分桶 + 红字吞余额 "/4.8k"
+        shop_rows = parse_exchange_shop_recipe_rows(
+            [
+                {"text": "纯棉布料织造法", "box": [520, 150, 140, 24]},
+                {"text": "已兑换完", "box": [590, 125, 80, 22]},
+                {"text": "法兰绒织造法", "box": [520, 315, 130, 24]},
+                {"text": "56.4m/480k", "box": [710, 315, 90, 22]},
+                {"text": "/4.8k", "box": [815, 315, 60, 22]},
+                {"text": "剩余1次", "box": [1135, 345, 75, 22]},
+            ]
+        )
+        by_rname = {r["recipe_name"]: r for r in shop_rows}
+        self.assertTrue(by_rname["纯棉布料织造法"]["locked"])
+        self.assertEqual(by_rname["纯棉布料织造法"]["remaining"], 0)
+        self.assertFalse(by_rname["法兰绒织造法"]["locked"])
+        self.assertEqual(by_rname["法兰绒织造法"]["ticket_cost"], 4800)
+
+        # 3. 车间导航弹窗、动态时长(3h/6h/12h)、顶栏超电检测与7x3展开网格锁卡/截断匹配/LV21过滤
+        nav_unlocked = parse_workshop_nav_modal(
+            [
+                {"text": "01生产车间", "box": [245, 320, 84, 50]},
+                {"text": "02生产车间", "box": [378, 320, 84, 50]},
+                {"text": "03生产车间", "box": [511, 320, 84, 50]},
+                {"text": "04生产车间", "box": [645, 320, 84, 50]},
+                {"text": "05暂未开启", "box": [778, 320, 84, 50]},
+            ]
+        )
+        self.assertEqual([n for n, _ in nav_unlocked], [1, 2, 3, 4])
+
+        durs = parse_production_duration_buttons(
+            [
+                {"text": "3小时", "box": [810, 660, 50, 28]},
+                {"text": "6小时", "box": [910, 660, 50, 28]},
+                {"text": "12小时", "box": [1010, 660, 55, 28]},
+            ],
+            pref="8h",
+        )
+        self.assertEqual([h for h, _ in durs], [12, 6, 3])
+        self.assertTrue(parse_production_power_overflow([{"text": "24950/24600", "box": [1120, 18, 120, 28]}]))
+        self.assertFalse(parse_production_power_overflow([{"text": "22950/24600", "box": [1120, 18, 120, 28]}]))
+
+        grid_cards = find_all_production_recipe_card_points(
+            [
+                {"text": "花枕头缝制法", "box": [35, 300, 110, 24]},
+                {"text": "牛仔布织造法", "box": [410, 300, 110, 24]},
+                {"text": "棉布料织造法", "box": [595, 300, 110, 24]},
+                {"text": "获取途径", "box": [50, 445, 90, 24]},
+                {"text": "毛布料织造法", "box": [40, 480, 110, 24]},
+            ],
+            ["棉花枕头"],
+            prison_level=21,
+            expanded_grid=True,
+        )
+        card_names = [n for n, _ in grid_cards]
+        self.assertIn("棉花枕头", card_names)
+        self.assertIn("纯棉布料", card_names)
+        self.assertNotIn("牛仔布", card_names)
+        self.assertNotIn("羊毛布料", card_names)
+
+        # 4. 采购站卡片解析与总览 4 宿舍 + 4 车间识别（排除 5号可解锁 / 6号LV26）
+        pur_parsed = parse_purchase_station_cards(
+            [{"text": "原料仓库容量 613/1050", "box": [820, 20, 220, 28]}, {"text": "每日订单数量: 5", "box": [1080, 20, 150, 28]}],
+            [
+                {"text": "灯芯绒订单", "box": [730, 115, 110, 26]},
+                {"text": "100", "box": [660, 405, 45, 30]},
+                {"text": "50/221", "box": [660, 560, 65, 24]},
+                {"text": "采购", "box": [735, 622, 55, 28]},
+                {"text": "羽绒订单", "box": [1060, 115, 100, 26]},
+                {"text": "100", "box": [990, 405, 45, 30]},
+                {"text": "50/0", "box": [990, 560, 55, 24]},
+                {"text": "采购", "box": [1065, 622, 55, 28]},
+            ],
+        )
+        self.assertEqual(pur_parsed["raw_warehouse_used"], 613)
+        self.assertEqual(len(pur_parsed["cards"]), 2)
+        self.assertTrue(pur_parsed["cards"][0]["can_afford"])
+        self.assertFalse(pur_parsed["cards"][1]["can_afford"])
+
+        merged_grid = merge_prison_grid_scans(
+            [
+                parse_prison_grid_buildings(
+                    [
+                        {"text": "1号整顿宿舍", "box": [180, 320, 120, 22]},
+                        {"text": "2号整顿宿舍", "box": [180, 220, 120, 22]},
+                        {"text": "1号生产车间", "box": [840, 320, 120, 22]},
+                        {"text": "2号生产车间", "box": [840, 220, 120, 22]},
+                    ]
+                ),
+                parse_prison_grid_buildings(
+                    [
+                        {"text": "3号整顿宿舍", "box": [180, 380, 120, 22]},
+                        {"text": "4号整顿宿舍", "box": [180, 280, 120, 22]},
+                        {"text": "5号整顿宿舍可解锁", "box": [180, 180, 150, 22]},
+                        {"text": "3号生产车间", "box": [840, 380, 120, 22]},
+                        {"text": "4号生产车间", "box": [840, 280, 120, 22]},
+                        {"text": "5号生产车间可解锁", "box": [840, 180, 150, 22]},
+                    ]
+                ),
+            ]
+        )
+        self.assertEqual(merged_grid["dorm_count"], 4)
+        self.assertEqual(merged_grid["production_workshop_count"], 4)
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("maafw is not installed")
+            import agent.prison_plan_action as ppa
+
+            frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+            snap21 = AccountSnapshot(
+                uid="8820083699",
+                wallet=WalletSnapshot(coins=56_000_000, huashi=3960),
+                prison=PrisonSnapshot(
+                    prison_level=21,
+                    work_tickets=1150,
+                    prisoners_current=87,
+                    prisoners_capacity=132,
+                    dorm_count=4,
+                    production_workshop_count=4,
+                    buildings={"power_center": 21, "research_center": 21, "raw_sewing": 4, "infirmary": 1},
+                    active_orders=[PrisonOrder(item_name="棉花枕头", quantity=60, order_type="daily", stock_owned=0, deliverable=True)],
+                ),
+            )
+            rep21 = plan_prison(snap21, PrisonPlanOptions(reserve_coins=50_000_000))
+            plan21 = build_prison_execution_plan(snap21, rep21, PrisonPlanOptions(reserve_coins=50_000_000))
+
+            class _FakeCtx:
+                pass
+
+            # 5. _can_skip_orders_stage 不跳过 deliverable=True 订单
+            reserve_calc = ppa._compute_recipe_ticket_reserve(shop_rows, prison_level=21, phase="rush_leveling")
+            self.assertEqual(reserve_calc, 4800)
+
+            ord_called: list[str] = []
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_ensure_on_prison_overview", return_value=True),
+                mock.patch.object(ppa, "_exec_claim_todo_tasks"),
+                mock.patch.object(ppa, "_exec_deliver_orders", side_effect=lambda *a: ord_called.append("ord")),
+                mock.patch.object(ppa, "_exec_checkin_prisoners"),
+                mock.patch.object(ppa, "_exec_ensure_finance_auto_refill"),
+                mock.patch.object(ppa, "_exec_expand_warehouses_coins_only"),
+                mock.patch.object(ppa, "_exec_purchase_station_safe"),
+                mock.patch.object(ppa, "_exec_predeposit_raw_workshops"),
+                mock.patch.object(ppa, "_exec_upgrade_core_buildings"),
+                mock.patch.object(ppa, "_exec_exchange_rush_recipes"),
+                mock.patch.object(ppa, "_exec_start_workshop_production"),
+            ):
+                ppa._execute_safe_auto_actions(
+                    _FakeCtx(),
+                    snapshot=snap21,
+                    prison_report=rep21,
+                    execution_plan=plan21,
+                    auto_scope="full_safe",
+                    prefix="DelivChk_",
+                    orders_scanned=True,
+                    scanned_orders=snap21.prison.active_orders,
+                    scanned_shop_rows=shop_rows,
+                )
+            self.assertEqual(ord_called, ["ord"])
+
+            # 6. 建造面板「已升级」自动点下一等级节点后读出「研发中心等级不足」
+            bld_taps: list[tuple[str, tuple[int, int]]] = []
+            bld_next_clicked = {"ok": False}
+
+            def fake_bld_ocr2(_ctx, _img, name, _roi):
+                if "BuildPanel_research_center" in name or "BuildPanel_power_center" in name:
+                    return []
+                if "Bubble_raw_sewing" in name:
+                    return [{"text": "建设", "box": [788, 368, 48, 27]}]
+                if "BuildPanelNext_raw_sewing" in name:
+                    return [{"text": "升级条件研发中心LV24", "box": [840, 195, 180, 26]}, {"text": "1.5m/56.4m", "box": [798, 529, 85, 17]}]
+                if "BuildBtnNext_raw_sewing" in name:
+                    return [{"text": "研发中心等级不足", "box": [950, 594, 150, 31]}]
+                if "BuildBtn_raw_sewing" in name:
+                    return [{"text": "已升级", "box": [978, 594, 70, 31]}]
+                return []
+
+            def fake_bld_tap2(_ctx, name, pt):
+                bld_taps.append((name, (int(pt[0]), int(pt[1]))))
+                if "BuildNextNode" in name:
+                    bld_next_clicked["ok"] = True
+                return True
+
+            st_bld = ppa._ExecState(56_000_000, 1150, 3960, 50_000_000)
+            snap_raw_only = snap21.model_copy(
+                update={"prison": snap21.prison.model_copy(update={"buildings": {"research_center": 21, "power_center": 21, "raw_sewing": 3}})}
+            )
+            plan_raw_only = build_prison_execution_plan(
+                snap_raw_only,
+                plan_prison(snap_raw_only, PrisonPlanOptions(reserve_coins=50_000_000)),
+                PrisonPlanOptions(reserve_coins=50_000_000),
+            )
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(
+                    ppa,
+                    "_pan_and_find_room",
+                    side_effect=lambda _c, pfx, *_a, **_kw: ((640, 420), "ok") if "raw_sewing" in pfx else (None, "locked"),
+                ),
+                mock.patch.object(ppa, "_exit_zoomed_panel_to_overview", return_value=True),
+                mock.patch.object(ppa, "_unzoom_room_to_overview", return_value=True),
+                mock.patch.object(ppa, "_is_on_prison_overview", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_bld_ocr2),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_bld_tap2),
+            ):
+                ppa._exec_upgrade_core_buildings(_FakeCtx(), st_bld, plan_raw_only, "BldNext_", snap_raw_only)
+
+            self.assertTrue(bld_next_clicked["ok"])
+            self.assertIn(("BldNext_BuildNextNode_raw_sewing", ROOM_BUILD_NEXT_NODE_POINT), bld_taps)
+            self.assertTrue(any("研发中心等级不足" in s.detail for s in st_bld.skipped))
+
+            # 7. 采购站 LV36+ 保守拦截蚕丝 & 允许安全灯芯绒转换
+            pur_taps: list[tuple[str, tuple[int, int]]] = []
+            st_pur = ppa._ExecState(56_000_000, 1150, 3960, 50_000_000)
+            snap36 = snap21.model_copy(update={"prison": snap21.prison.model_copy(update={"level": 36})})
+            pur_page = {"idx": 0}
+
+            def fake_pur_ocr(_ctx, _img, name, _roi):
+                if "PurchaseDock" in name or "BackDock" in name:
+                    return [{"text": "仓库"}, {"text": "采购", "box": [230, 600, 45, 25]}]
+                if "PurHdr" in name:
+                    return [{"text": "原料仓库容量 613/1050"}, {"text": "每日订单数量: 2"}]
+                if "PurBodyChk" in name or "PurBody_p0" in name:
+                    return [
+                        {"text": "蚕丝订单", "box": [730, 115, 100, 26]},
+                        {"text": "40", "box": [660, 405, 40, 28]},
+                        {"text": "20/25", "box": [660, 560, 60, 24]},
+                        {"text": "采购", "box": [735, 622, 55, 28]},
+                        {"text": "灯芯绒订单", "box": [1060, 115, 110, 26]},
+                        {"text": "100", "box": [990, 405, 45, 28]},
+                        {"text": "50/221", "box": [990, 560, 65, 24]},
+                        {"text": "采购", "box": [1065, 622, 55, 28]},
+                    ]
+                if "PurPop" in name:
+                    return []
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "swipe_points", side_effect=lambda *a, **kw: pur_page.__setitem__("idx", pur_page["idx"] + 1) or True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_pur_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=lambda _c, n, p: pur_taps.append((n, (int(p[0]), int(p[1])))) or True),
+            ):
+                ppa._exec_purchase_station_safe(_FakeCtx(), st_pur, snap36, "PurSafe_")
+
+            self.assertEqual(len(st_pur.guard_aborts), 1)
+            self.assertEqual(st_pur.guard_aborts[0].action_type, "purchase_station_lv36_guard")
+            self.assertEqual(len(st_pur.executed), 1)
+            self.assertEqual(st_pur.executed[0].target, "灯芯绒")
+
+            # 8. 生产车间「机台保留工票防烧空」+「展开7x3网格 + 满员缺料自动减员开机」
+            ws_taps: list[tuple[str, tuple[int, int]]] = []
+            st_ws = ppa._ExecState(
+                56_000_000,
+                1150,
+                3960,
+                50_000_000,
+                recipe_ticket_reserve=4800,
+                enabled_modules=frozenset({"ws_edit_team", "ws_machine_upgrade", "ws_start_prod"}),
+            )
+            ws_flags = {"selected_all": True, "reduced_workers": False, "started": False}
+            snap_1ws = snap21.model_copy(update={"prison": snap21.prison.model_copy(update={"production_workshop_count": 1, "dorm_count": 1})})
+
+            def fake_ws21_ocr(_ctx, _img, name, _roi):
+                if "WsInterior_" in name or "WsInteriorBack_" in name:
+                    return [{"text": "车间编辑", "box": [1110, 620, 70, 26]}, {"text": "生产", "box": [1210, 620, 60, 26]}]
+                if "WsLeaderTop_" in name:
+                    return [{"text": "组长未设置", "box": [820, 20, 90, 24]}]
+                if "WsEditChk_" in name:
+                    return [{"text": "快速编队", "box": [80, 490, 90, 28]}]
+                if "MachCost_" in name:
+                    return [{"text": "56M/60K", "box": [970, 635, 70, 24]}, {"text": "1.1K/600", "box": [1050, 635, 65, 24]}]
+                if "MachBtn_" in name:
+                    return [{"text": "机器升级", "box": [1150, 635, 90, 28]}]
+                if "ProdSel_" in name or "PartCancelChk_" in name:
+                    return [{"text": "一键取消" if ws_flags["selected_all"] else "一键全选", "box": [1160, 480, 90, 28]}]
+                if "ProdSelCnt_" in name:
+                    return [{"text": "14/18", "box": [920, 480, 60, 28]}]
+                if "ProdExpandChk_" in name:
+                    return [{"text": "展开", "box": [680, 480, 70, 28]}]
+                if "ProdExpGrid_" in name:
+                    return [{"text": "花枕头缝制法", "box": [40, 300, 120, 24]}]
+                if "ColChk_" in name:
+                    return [{"text": "收起", "box": [1160, 110, 60, 26]}]
+                if "ReadyPanel_" in name or "DurChk_" in name:
+                    if ws_flags["started"]:
+                        return []
+                    ratio = "28/27" if ws_flags["reduced_workers"] else "28/42"
+                    return [
+                        {"text": "所需材料"},
+                        {"text": ratio, "box": [820, 620, 60, 22]},
+                        {"text": "确定", "box": [1160, 660, 60, 30]},
+                    ]
+                if "DurRow_" in name:
+                    return [
+                        {"text": "3小时", "box": [810, 660, 50, 28]},
+                        {"text": "6小时", "box": [910, 660, 50, 28]},
+                        {"text": "12小时", "box": [1010, 660, 55, 28]},
+                    ]
+                if "PartSlots_" in name:
+                    return [{"text": "LV.1", "box": [160, 180, 40, 20]}]
+                return []
+
+            def fake_ws21_tap(_ctx, name, pt):
+                ws_taps.append((name, (int(pt[0]), int(pt[1]))))
+                if "PartCancelAll" in name:
+                    ws_flags["selected_all"] = False
+                elif "PartPick_" in name:
+                    ws_flags["reduced_workers"] = True
+                elif "ConfirmProd" in name:
+                    ws_flags["started"] = True
+                return True
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_pan_and_find_room", return_value=((915, 260), "ok")),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "_exec_dorm_and_infirmary_care"),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ws21_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_ws21_tap),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), st_ws, snap_1ws, plan21, "Ws21_")
+
+            # 1150 < 4800 保留线，机台升级绝不被执行且记录跳过原因
+            self.assertFalse(any(e.action_type == "ws_machine_upgrade" for e in st_ws.executed))
+            self.assertTrue(any(s.action_type == "ws_machine_upgrade" and "4,800" in s.detail for s in st_ws.skipped))
+            # 通过「展开」+ 自动减员成功启动棉花枕头排产
+            self.assertIn(("Ws21_TapExpand_1号生产车间", (715, 494)), ws_taps)
+            self.assertTrue(any(n.startswith("Ws21_PartPick_1号生产车间_") for n, _ in ws_taps))
+            self.assertTrue(any(e.action_type == "produce_good" and e.target == "棉花枕头" for e in st_ws.executed))
+
+    def test_1348_live_log_deliver_shop_scroll_purchase_and_stage_regressions(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PrisonOrder,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            parse_exchange_shop_recipe_rows,
+            parse_purchase_station_cards,
+            plan_prison,
+        )
+
+        # 1. 采购站实机 maafw.log PurBody_p0 坐标直接命中 2 张卡并驱动翻页
+        pur_parsed = parse_purchase_station_cards(
+            [
+                {"text": "原料仓库容量", "box": [899, 10, 98, 16]},
+                {"text": "613/1050", "box": [1018, 10, 75, 16]},
+                {"text": "每日订单数量：5", "box": [1117, 10, 127, 20]},
+            ],
+            [
+                {"text": "本单计划数量", "box": [652, 432, 105, 21]},
+                {"text": "稀有度", "box": [672, 147, 55, 21]},
+                {"text": "20/0", "box": [680, 614, 41, 19]},
+                {"text": "40", "box": [685, 456, 43, 36]},
+                {"text": "羊绒订单", "box": [737, 105, 102, 29]},
+                {"text": "采购", "box": [751, 651, 77, 33]},
+                {"text": "01:00:00", "box": [796, 455, 115, 39]},
+                {"text": "本单计划数量", "box": [986, 430, 108, 25]},
+                {"text": "30/0", "box": [1016, 614, 41, 19]},
+                {"text": "60", "box": [1023, 456, 38, 37]},
+                {"text": "蕾丝花边订单", "box": [1049, 106, 150, 28]},
+                {"text": "采购", "box": [1115, 654, 49, 26]},
+            ],
+        )
+        self.assertEqual([c["to_item"] for c in pur_parsed["cards"]], ["羊绒", "蕾丝花边"])
+        self.assertFalse(any(c["can_afford"] for c in pur_parsed["cards"]))
+
+        # 2. 兑换商店首屏「已兑换完」+「羽绒取制法(剩余1次)」绝不再触发 page_has_level_lock 提前 break
+        p0_shop = [
+            {"text": "牛仔裤缝制法", "box": [523, 240, 100, 24]},
+            {"text": "已兑换完", "box": [604, 201, 71, 22]},
+            {"text": "剩余0次", "box": [1119, 241, 65, 22]},
+            {"text": "无纺布粘制法", "box": [523, 373, 100, 21]},
+            {"text": "已兑换完", "box": [585, 330, 91, 25]},
+            {"text": "剩余0次", "box": [1120, 372, 62, 22]},
+            {"text": "纯棉布料织造法", "box": [514, 504, 116, 21]},
+            {"text": "已兑换完", "box": [604, 463, 71, 22]},
+            {"text": "剩余0次", "box": [1120, 503, 62, 22]},
+            {"text": "羽绒取制法", "box": [530, 635, 85, 21]},
+            {"text": "56.4m/180k", "box": [699, 636, 78, 14]},
+            {"text": "1.1k/1.8k", "box": [793, 635, 63, 17]},
+            {"text": "剩余1次", "box": [1120, 634, 63, 22]},
+        ]
+        parsed_p0 = parse_exchange_shop_recipe_rows(p0_shop)
+        self.assertTrue(parsed_p0[0]["sold_out"])
+        self.assertFalse(parsed_p0[0]["level_locked"])
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("MaaFramework agent env unavailable")
+            import agent.prison_plan_action as ppa
+            from maa_resonance.logic.planning import ORDERS_DELIVER_POINT, SHOP_COINS_ROI
+
+            class _FakeCtx:
+                pass
+
+            frame = np.zeros((16, 16, 3), dtype=np.uint8)
+            shop_scroll = {"idx": 0}
+
+            def fake_shop_scan_ocr(_ctx, _img, name, roi):
+                if "ShopChk" in name:
+                    return [{"text": "研发配方"}]
+                if roi == SHOP_COINS_ROI:
+                    return [{"text": "56,426,212", "box": [1180, 35, 100, 24]}]
+                if "ShopTickets" in name:
+                    return [{"text": "1150", "box": [960, 35, 60, 24]}]
+                if "ShopScanBody" in name:
+                    if shop_scroll["idx"] == 0:
+                        return p0_shop
+                    return [
+                        {"text": "冲锋衣缝制法", "box": [510, 340, 120, 24]},
+                        {"text": "56.4m/480k", "box": [700, 340, 90, 22]},
+                        {"text": "1.1k/4.8k", "box": [795, 340, 70, 22]},
+                        {"text": "EXCHANGE", "box": [1110, 320, 80, 24]},
+                        {"text": "剩余1次", "box": [1120, 355, 65, 22]},
+                    ]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(
+                    ppa,
+                    "swipe_points",
+                    side_effect=lambda *a, **kw: shop_scroll.__setitem__("idx", shop_scroll["idx"] + 1) or True,
+                ),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_shop_scan_ocr),
+                mock.patch.object(ppa, "tap_point", return_value=True),
+            ):
+                top_vals, rows_scanned = ppa._scan_exchange_shop_overview(_FakeCtx(), [], "ShopScroll21_")
+
+            self.assertEqual(top_vals.get("work_tickets"), 1150)
+            self.assertEqual(ppa._compute_recipe_ticket_reserve(rows_scanned, prison_level=21), 4800)
+
+            # 3. _exec_deliver_orders 对 stock_owned=0 但出现「交付订单」的槽位实际交付并消奖励弹窗
+            snap21 = AccountSnapshot(
+                uid="8820083699",
+                wallet=WalletSnapshot(coins=56_000_000, huashi=3960),
+                prison=PrisonSnapshot(
+                    prison_level=21,
+                    work_tickets=1150,
+                    buildings={"research_center": 21, "power_center": 21},
+                    active_orders=[PrisonOrder(item_name="羊毛布料", quantity=180, order_type="daily", stock_owned=0, deliverable=True)],
+                ),
+            )
+            st_ord = ppa._ExecState(56_000_000, 1150, 3960, 50_000_000)
+            ord_taps: list[tuple[str, tuple[int, int]]] = []
+            ord_delivered = {"done": False}
+
+            def fake_ord_ocr(_ctx, _img, name, _roi):
+                if "OrdSlots" in name:
+                    return [{"text": "整顿中心Lv30解锁", "box": [1100, 520, 140, 24]}]
+                if "ExecOrdBody" in name:
+                    return [
+                        {"text": "羊毛布料", "box": [550, 210, 90, 24]},
+                        {"text": "180", "box": [800, 245, 45, 24]},
+                    ]
+                if "ExecOrdBtn" in name:
+                    return [{"text": "交付订单", "box": [922, 608, 97, 28]}]
+                if "ExecOrdReward" in name and ord_delivered["done"]:
+                    return [{"text": "获得物品", "box": [540, 180, 120, 28]}]
+                return []
+
+            def fake_ord_tap(_ctx, name, pt):
+                ord_taps.append((name, (int(pt[0]), int(pt[1]))))
+                if "ExecOrdDeliver" in name:
+                    ord_delivered["done"] = True
+                elif "ExecOrdReward" in name:
+                    ord_delivered["done"] = False
+                return True
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_enter_daily_orders_screen", return_value=(frame, True, False, False)),
+                mock.patch.object(ppa, "_unlocked_order_slot_points", return_value=[(3, (1160, 355))]),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_ord_ocr),
+                mock.patch.object(ppa, "tap_point", side_effect=fake_ord_tap),
+            ):
+                ppa._exec_deliver_orders(_FakeCtx(), st_ord, snap21, "rush_leveling", "Ord21_")
+
+            self.assertIn(("Ord21_ExecOrdDeliver3_0", ORDERS_DELIVER_POINT), ord_taps)
+            self.assertEqual(st_ord.orders_delivered, 1)
+            self.assertEqual(st_ord.executed[0].action_type, "order_deliver")
+            self.assertEqual(st_ord.executed[0].target, "羊毛布料")
+
+            # 4. 当黑月订单本趟实际交付成功（orders_delivered > 0）时，绝不跳过二次进店
+            opts21 = PrisonPlanOptions(reserve_coins=50_000_000)
+            report21 = plan_prison(snap21, opts21)
+            plan21 = build_prison_execution_plan(snap21, report21, opts21)
+            shop_called = {"ok": False}
+
+            def fake_deliver_sets_flag(_ctx, state_arg, *_a, **_kw):
+                state_arg.orders_delivered += 1
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_ensure_on_prison_overview", return_value=True),
+                mock.patch.object(ppa, "_exec_deliver_orders", side_effect=fake_deliver_sets_flag),
+                mock.patch.object(ppa, "_exec_exchange_rush_recipes", side_effect=lambda *a, **kw: shop_called.__setitem__("ok", True)),
+            ):
+                ppa._execute_safe_auto_actions(
+                    _FakeCtx(),
+                    snapshot=snap21,
+                    prison_report=report21,
+                    execution_plan=plan21,
+                    auto_scope="custom",
+                    prefix="PostOrdShop_",
+                    orders_scanned=True,
+                    scanned_orders=snap21.prison.active_orders,
+                    scanned_shop_rows=[{"recipe_name": "冲锋衣缝制法", "base_good_name": "冲锋衣", "locked": False, "remaining": 1, "coin_cost": 480_000, "ticket_cost": 4_800}],
+                    runtime_config=ppa.resolve_prison_runtime_config(
+                        {
+                            "auto_scope": "custom",
+                            "enabled_modules": ["order_deliver", "shop_recipes"],
+                        }
+                    ),
+                )
+            self.assertTrue(shop_called["ok"])
+
+    def test_1404_live_log_power_locked_ws_nav_prune_and_dorm_pan_escape(self) -> None:
+        from unittest import mock
+        import numpy as np
+        from maa_resonance.logic.planning import (
+            AccountSnapshot,
+            PRISON_UPPER_WING_PAN_SWIPE,
+            PrisonPlanOptions,
+            PrisonSnapshot,
+            WalletSnapshot,
+            build_prison_execution_plan,
+            merge_prison_grid_scans,
+            parse_prison_grid_buildings,
+            plan_prison,
+        )
+
+        # 1. 实机 14:04:20 总览 OCR 中「5号整顿宿舍/5号生产车间」下挂「电力不足」，须判定为锁定态
+        base_scan = parse_prison_grid_buildings(
+            [
+                {"text": "1号整顿宿舍", "box": [180, 320, 120, 22]},
+                {"text": "2号整顿宿舍", "box": [390, 320, 120, 22]},
+                {"text": "1号生产车间", "box": [720, 320, 120, 22]},
+                {"text": "2号生产车间", "box": [930, 320, 120, 22]},
+            ]
+        )
+        grid_entries = [
+            {"text": "3号整顿宿舍", "box": [180, 290, 120, 22]},
+            {"text": "4号整顿宿舍", "box": [390, 290, 120, 22]},
+            {"text": "5号整顿宿舍", "box": [390, 180, 120, 22]},
+            {"text": "电力不足", "box": [410, 212, 80, 20]},
+            {"text": "6号整顿宿舍", "box": [180, 180, 120, 22]},
+            {"text": "整顿中心等级LV26", "box": [170, 212, 145, 20]},
+            {"text": "3号生产车间", "box": [720, 290, 120, 22]},
+            {"text": "4号生产车间", "box": [930, 290, 120, 22]},
+            {"text": "5号生产车间", "box": [930, 180, 120, 22]},
+            {"text": "电力不足", "box": [950, 212, 80, 20]},
+        ]
+        parsed_grid = merge_prison_grid_scans([base_scan, parse_prison_grid_buildings(grid_entries)])
+        self.assertEqual(parsed_grid["dorm_count"], 4)
+        self.assertEqual(parsed_grid["production_workshop_count"], 4)
+
+        with _real_maa_agent_env() as ok_maa:
+            if not ok_maa:
+                self.skipTest("MaaFramework agent env unavailable")
+            import agent.prison_plan_action as ppa
+
+            class _FakeCtx:
+                pass
+
+            frame = np.zeros((16, 16, 3), dtype=np.uint8)
+            pt_ws5, st_ws5 = ppa._find_room_in_overview_grid(grid_entries, ("5号生产车间",))
+            self.assertIsNone(pt_ws5)
+            self.assertEqual(st_ws5, "locked")
+
+            # 2. production_workshop_count=5 但 WsNavModal 返回仅 01..04 开启（05/06 暂未开启），绝不搜 5 号车间
+            snap21 = AccountSnapshot(
+                uid="8820083699",
+                wallet=WalletSnapshot(coins=55_712_350, huashi=3960),
+                prison=PrisonSnapshot(
+                    prison_level=21,
+                    work_tickets=250,
+                    prisoners_current=87,
+                    prisoners_capacity=132,
+                    dorm_count=4,
+                    production_workshop_count=5,
+                    buildings={"power_center": 21, "research_center": 21, "infirmary": 4},
+                ),
+            )
+            rep21 = plan_prison(snap21, PrisonPlanOptions(reserve_coins=50_000_000))
+            plan21 = build_prison_execution_plan(snap21, rep21, PrisonPlanOptions(reserve_coins=50_000_000))
+            st_ws = ppa._ExecState(
+                55_712_350,
+                250,
+                3960,
+                50_000_000,
+                enabled_modules=frozenset({"ws_start_prod"}),
+            )
+            searched_ws: list[str] = []
+
+            def fake_pan_prune(_ctx, pfx, *_a, **_kw):
+                searched_ws.append(pfx)
+                if "1号生产车间" in pfx:
+                    return (915, 266), "ok"
+                return None, "locked"
+
+            def fake_nav_ocr(_ctx, _img, name, _roi):
+                if "WsInterior_" in name:
+                    return [{"text": "生产", "box": [1200, 665, 60, 26]}]
+                if "WsNavDockChk_" in name:
+                    return [{"text": "车间导航", "box": [130, 640, 80, 24]}]
+                if "WsNavModal_" in name:
+                    return [
+                        {"text": "01生产车间", "box": [245, 320, 84, 50]},
+                        {"text": "02生产车间", "box": [378, 320, 84, 50]},
+                        {"text": "03生产车间", "box": [511, 320, 84, 50]},
+                        {"text": "04生产车间", "box": [645, 320, 84, 50]},
+                        {"text": "05暂未开启", "box": [778, 320, 84, 50]},
+                        {"text": "06暂未开启", "box": [911, 320, 84, 50]},
+                    ]
+                return []
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "_pan_and_find_room", side_effect=fake_pan_prune),
+                mock.patch.object(ppa, "_back_to_prison_overview", return_value=True),
+                mock.patch.object(ppa, "_exec_dorm_and_infirmary_care"),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_nav_ocr),
+                mock.patch.object(ppa, "tap_point", return_value=True),
+            ):
+                ppa._exec_start_workshop_production(_FakeCtx(), st_ws, snap21, plan21, "NavPrune_")
+
+            self.assertFalse(any("5号生产车间" in p for p in searched_ws))
+
+            # 3. _pan_and_find_room 处于右上死角查找 1 号整顿宿舍时，会往左与往下拉回并找到宿舍
+            swipe_seq: list[tuple[tuple[int, int], tuple[int, int]]] = []
+            dorm_state = {"step": 0}
+
+            def fake_dorm_grid_ocr(_ctx, _img, name, _roi):
+                if "Grid" not in name:
+                    return []
+                if dorm_state["step"] >= 3:
+                    return [{"text": "1号整顿宿舍", "box": [420, 260, 120, 24]}]
+                return [
+                    {"text": f"卡死视图{dorm_state['step']}", "box": [820, 260, 120, 24]},
+                    {"text": "5号生产车间", "box": [930, 180, 120, 22]},
+                    {"text": "电力不足", "box": [950, 212, 80, 20]},
+                ]
+
+            def fake_dorm_swipe(_ctx, _n, b, e, **_kw):
+                swipe_seq.append((tuple(b), tuple(e)))
+                dorm_state["step"] += 1
+                return True
+
+            with (
+                mock.patch.object(ppa, "is_stopping", return_value=False),
+                mock.patch.object(ppa, "safe_screencap", return_value=frame),
+                mock.patch.object(ppa, "sleep_with_stop", return_value=True),
+                mock.patch.object(ppa, "ocr_roi", side_effect=fake_dorm_grid_ocr),
+                mock.patch.object(ppa, "swipe_points", side_effect=fake_dorm_swipe),
+            ):
+                found_pt, found_status = ppa._pan_and_find_room(
+                    _FakeCtx(),
+                    "DormEscape_",
+                    PRISON_UPPER_WING_PAN_SWIPE,
+                    ("1号整顿宿舍",),
+                )
+
+            self.assertIsNotNone(found_pt)
+            self.assertEqual(found_status, "ok")
+            self.assertIn(((300, 360), (960, 360)), swipe_seq)
+            self.assertIn(((640, 560), (640, 200)), swipe_seq)
 
 
 if __name__ == "__main__":

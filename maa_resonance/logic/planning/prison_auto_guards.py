@@ -24,21 +24,32 @@ from maa_resonance.logic.planning.prison_scanner import (
 # ---------------- 1280x720 实机标定坐标与 ROI ----------------
 
 PRISON_DOCK_SHOP_FALLBACK: tuple[int, int] = (430, 616)
+PRISON_DOCK_PURCHASE_FALLBACK: tuple[int, int] = (249, 621)
 
-# 黑月订单站（2 跳：总览 -> 门面 -> 运输订单）
+# 黑月订单站（2 跳：总览 -> 门面 -> 运输订单 / 每周订单）
 ORDERS_FOYER_DAILY_POINT: tuple[int, int] = (950, 321)
-ORDERS_FOYER_WEEKLY_POINT: tuple[int, int] = (950, 404)
-ORDERS_DELIVER_BUTTON_ROI: tuple[int, int, int, int] = (785, 585, 265, 75)
+ORDERS_FOYER_WEEKLY_POINT: tuple[int, int] = (947, 373)
+ORDERS_DELIVER_BUTTON_ROI: tuple[int, int, int, int] = (775, 580, 285, 92)
 ORDERS_DELIVER_POINT: tuple[int, int] = (955, 622)
 ORDERS_SLOT_POINTS: tuple[tuple[int, int], ...] = (
     (1165, 115),
-    (1165, 185),
-    (1165, 258),
-    (1165, 340),
-    (1165, 415),
-    (1165, 490),
+    (1165, 187),
+    (1165, 260),
+    (1165, 335),
+    (1165, 408),
+    (1165, 480),
 )
 ORDERS_RIGHT_SLOTS_ROI: tuple[int, int, int, int] = (1030, 90, 240, 560)
+WEEKLY_ORDER_ACCEPTED_COUNT_ROI: tuple[int, int, int, int] = (1065, 85, 200, 100)
+WEEKLY_ORDER_SLOT_POINTS: tuple[tuple[int, int], ...] = (
+    (1165, 205),
+    (1165, 278),
+    (1165, 353),
+    (1165, 427),
+    (1165, 502),
+)
+WEEKLY_ORDER_ACTION_ROI: tuple[int, int, int, int] = (785, 465, 275, 80)
+WEEKLY_ORDER_ACTION_POINT: tuple[int, int] = (955, 505)
 
 # 仓库与双币扩容弹窗（严守左侧铁盟币页签、绝不触碰右侧桦石页签）
 WAREHOUSE_RAW_EXPAND_POINT: tuple[int, int] = (1163, 323)
@@ -90,6 +101,12 @@ POWER_TABS_OCR_ROI: tuple[int, int, int, int] = (770, 10, 480, 62)
 ROOM_BUILD_PANEL_ROI: tuple[int, int, int, int] = (720, 60, 540, 580)
 ROOM_BUILD_BUTTON_ROI: tuple[int, int, int, int] = (880, 570, 280, 85)
 ROOM_BUILD_CONFIRM_POINT: tuple[int, int] = (1020, 612)
+ROOM_BUILD_NEXT_NODE_POINT: tuple[int, int] = (1127, 133)
+
+# 原料采购站（底部「采购」）
+PURCHASE_HEADER_ROI: tuple[int, int, int, int] = (780, 10, 490, 62)
+PURCHASE_CARDS_ROI: tuple[int, int, int, int] = (580, 75, 695, 620)
+PURCHASE_CARDS_SCROLL_LEFT_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((1100, 340), (600, 340))
 
 # 原料车间预存铁盟币弹窗（x=88 起排除左侧黄色金币图标防误拼首位 "1"）
 RAW_PROD_CLAIM_ROI: tuple[int, int, int, int] = (150, 200, 240, 210)
@@ -124,6 +141,28 @@ PROD_DUR_2H_POINT: tuple[int, int] = (834, 673)
 PROD_DUR_4H_POINT: tuple[int, int] = (932, 673)
 PROD_DUR_8H_POINT: tuple[int, int] = (1030, 673)
 PROD_CONFIRM_START_POINT: tuple[int, int] = (1184, 673)
+PROD_DURATION_ROW_ROI: tuple[int, int, int, int] = (775, 645, 315, 55)
+PROD_EXPAND_BTN_ROI: tuple[int, int, int, int] = (630, 465, 150, 58)
+PROD_EXPAND_BTN_POINT: tuple[int, int] = (703, 493)
+PROD_COLLAPSE_BTN_ROI: tuple[int, int, int, int] = (1115, 95, 145, 58)
+PROD_COLLAPSE_BTN_POINT: tuple[int, int] = (1187, 123)
+PROD_EXPANDED_GRID_ROI: tuple[int, int, int, int] = (10, 165, 1260, 545)
+PROD_WORKER_SLOT_CENTERS: tuple[tuple[int, int], ...] = tuple(
+    (x, y)
+    for y in (155, 275, 395)
+    for x in (128, 333, 538, 743, 948, 1153)
+)
+WORKSHOP_NAV_INTERIOR_POINT: tuple[int, int] = (165, 633)
+WORKSHOP_NAV_PROD_TOP_POINT: tuple[int, int] = (647, 33)
+WORKSHOP_NAV_MODAL_ROI: tuple[int, int, int, int] = (180, 210, 920, 250)
+WORKSHOP_NAV_SLOT_POINTS: tuple[tuple[int, int], ...] = (
+    (287, 347),
+    (420, 347),
+    (553, 347),
+    (687, 347),
+    (820, 347),
+    (953, 347),
+)
 
 # 事项一览领奖、囚犯名册入住、财务中心开关、黑月免费删单与兑换道具页签
 PRISON_TODO_BTN_ROI: tuple[int, int, int, int] = (1075, 100, 200, 80)
@@ -153,6 +192,7 @@ FINANCE_DISMISS_POINT: tuple[int, int] = (120, 660)
 ORDERS_DELETE_BTN_ROI: tuple[int, int, int, int] = (595, 585, 115, 95)
 ORDERS_DELETE_BTN_POINT: tuple[int, int] = (645, 628)
 SHOP_ITEMS_SCROLL_DOWN_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((820, 560), (820, 260))
+SHOP_RECIPES_SCROLL_DOWN_SWIPE: tuple[tuple[int, int], tuple[int, int]] = ((820, 565), (820, 215))
 
 # 原料车间选人开工与生产车间「车间编辑」（快速编队/设组长/机器升级）
 RAW_PROD_ACTION_ROI: tuple[int, int, int, int] = (30, 635, 480, 75)
@@ -430,14 +470,18 @@ def parse_single_order_card(
         btn_parts.append(text)
         center = _entry_center(entry)
         cx = center[0] if center else 750
-        if 600 <= cx <= 885 and "/" not in text:
+        if 600 <= cx <= 930 and "/" not in text:
             cleaned_stock = text.replace(",", "").replace("，", "")
             if re.fullmatch(r"\d{1,6}", cleaned_stock):
                 stock_owned = int(cleaned_stock)
             else:
-                parsed = parse_cn_number(cleaned_stock)
-                if parsed is not None and any(ch.isdigit() for ch in cleaned_stock):
-                    stock_owned = parsed
+                lead_num = re.match(r"^(\d{1,6})(?:[^\d]|$)", cleaned_stock)
+                if lead_num:
+                    stock_owned = int(lead_num.group(1))
+                else:
+                    parsed = parse_cn_number(cleaned_stock)
+                    if parsed is not None and any(ch.isdigit() for ch in cleaned_stock):
+                        stock_owned = parsed
 
     btn_text = "".join(btn_parts)
     deliverable = ("交付" in btn_text) and ("不足" not in btn_text)
@@ -448,6 +492,118 @@ def parse_single_order_card(
         "deliverable": deliverable,
         "button_text": btn_text,
         "order_type": resolved_type,
+    }
+
+
+def parse_weekly_order_card(
+    body_entries: Sequence[Mapping[str, Any]],
+    action_entries: Sequence[Mapping[str, Any]],
+    accepted_entries: Sequence[Mapping[str, Any]] = (),
+    *,
+    catalog: Optional[dict[str, Any]] = None,
+) -> Optional[dict[str, Any]]:
+    """解析黑月「每周订单」单卡视图：货物名、0/1200进度、现存库、推荐研发等级、动作模式与已接数。"""
+    merged_body = _safe_merge(body_entries, max_gap_x=22, max_row_diff=14.0)
+    known_names = _known_order_item_names(catalog)
+
+    item_name = ""
+    best_name_y = 10_000
+    progress_cur = 0
+    progress_max = 1200
+    rec_research_lv = 0
+
+    all_texts: list[str] = []
+    for entry in merged_body:
+        text = _clean_text(entry.get("text"))
+        if not text:
+            continue
+        all_texts.append(text)
+        center = _entry_center(entry)
+        cx = center[0] if center else 550
+        cy = center[1] if center else 220
+
+        if cx > 1030:
+            continue
+
+        matched_known = next((name for name in known_names if name in text), None)
+        if matched_known and 110 <= cy <= 330 and cy < best_name_y:
+            item_name = matched_known
+            best_name_y = cy
+        elif (
+            not item_name
+            and 450 <= cx <= 880
+            and 110 <= cy <= 330
+            and re.fullmatch(r"[\u4e00-\u9fff]{2,8}", text)
+            and text not in ORDER_UI_STOPWORDS
+            and not text.endswith("锁")
+        ):
+            item_name = text
+            best_name_y = cy
+
+        if 640 <= cx <= 1030 and 160 <= cy <= 260 and "/" in text:
+            frac = _parse_fraction(text)
+            if frac is not None and frac[1] >= 100:
+                progress_cur, progress_max = frac
+
+        m_lv = re.search(r"(?:LV|Lv|lv)\.?\s*(\d{1,3})", text)
+        if m_lv and cy >= 360 and cx <= 780:
+            rec_research_lv = int(m_lv.group(1))
+
+    joined_body = "".join(all_texts)
+    if rec_research_lv == 0:
+        m_rec = re.search(r"推荐研发中心等级[^0-9]*(\d{1,3})", joined_body)
+        if m_rec:
+            rec_research_lv = int(m_rec.group(1))
+
+    if not item_name:
+        return None
+
+    merged_btn = _safe_merge(action_entries, max_gap_x=20, max_row_diff=14.0)
+    btn_parts: list[str] = []
+    stock_owned = 0
+    for entry in merged_btn:
+        text = _clean_text(entry.get("text"))
+        if not text:
+            continue
+        btn_parts.append(text)
+        center = _entry_center(entry)
+        cx = center[0] if center else 860
+        if 750 <= cx <= 930 and "/" not in text:
+            cleaned_stock = text.replace(",", "").replace("，", "")
+            lead_num = re.match(r"^(\d{1,6})(?:[^\d]|$)", cleaned_stock)
+            if lead_num:
+                stock_owned = int(lead_num.group(1))
+    btn_text = "".join(btn_parts)
+
+    if "已完成" in btn_text:
+        action_mode = "done"
+    elif "接受订单" in btn_text or "接受" in btn_text:
+        action_mode = "accept"
+    elif ("交付" in btn_text) and ("不足" not in btn_text):
+        action_mode = "deliver"
+    elif "不足" in btn_text:
+        action_mode = "insufficient"
+    else:
+        action_mode = "unknown"
+
+    accepted_cur: Optional[int] = None
+    accepted_max = 3
+    merged_acc = _safe_merge(accepted_entries, max_gap_x=14, max_row_diff=12.0)
+    acc_joined = "".join(_clean_text(e.get("text")) for e in merged_acc)
+    acc_frac = _parse_fraction(acc_joined)
+    if acc_frac is not None and 1 <= acc_frac[1] <= 5:
+        accepted_cur, accepted_max = acc_frac
+
+    return {
+        "item_name": item_name,
+        "progress_cur": int(progress_cur),
+        "progress_max": int(progress_max),
+        "stock_owned": int(stock_owned),
+        "recommended_research_level": int(rec_research_lv),
+        "action_mode": action_mode,
+        "button_text": btn_text,
+        "accepted_count": accepted_cur,
+        "accepted_max": accepted_max,
     }
 
 
@@ -505,7 +661,7 @@ def parse_exchange_shop_recipe_rows(
     *,
     catalog: Optional[dict[str, Any]] = None,
 ) -> list[dict[str, Any]]:
-    """解析整顿中心商店「研发配方」前 4 行商品名称、锁定状态、余量与花费。"""
+    """解析整顿中心商店「研发配方」可见行商品名称、锁定状态、余量与花费（兼容滚动偏移）。"""
     strategy = catalog if isinstance(catalog, dict) else load_prison_strategy_catalog()
     rush_names = sorted(
         (
@@ -516,20 +672,45 @@ def parse_exchange_shop_recipe_rows(
         key=len,
         reverse=True,
     )
-    row_bands = ((145, 275), (276, 405), (406, 535), (536, 668))
+    recipe_suffixes = ("缝制法", "粘制法", "织造法", "剪裁法", "取制法", "制造法", "缝制指南")
     # 使用紧邻间隔避免把相邻材料格（如 31.8m/180k 与 7.7k/1.8k）误合并
     merged = _safe_merge(body_entries, max_gap_x=6, max_row_diff=12.0)
 
-    buckets: list[list[dict[str, Any]]] = [[] for _ in row_bands]
-    for entry in merged:
+    # 先按含配方后缀的标题所在行聚类动态行带；未提供标题坐标时回退固定 4 行 band
+    row_anchors: list[int] = []
+    for entry in sorted(merged, key=lambda e: (_entry_center(e) or (0, 0))[1]):
+        t = _clean_text(entry.get("text"))
         center = _entry_center(entry)
-        if center is None:
+        if center is None or not any(sfx in t for sfx in recipe_suffixes):
             continue
         cy = center[1]
-        for idx, (y1, y2) in enumerate(row_bands):
-            if y1 <= cy <= y2:
-                buckets[idx].append(entry)
-                break
+        if not any(abs(cy - ay) <= 72 for ay in row_anchors):
+            row_anchors.append(cy)
+
+    row_bands = ((145, 275), (276, 405), (406, 535), (536, 668))
+    if row_anchors:
+        buckets: list[list[dict[str, Any]]] = [[] for _ in row_anchors]
+        anchor_centers = [ay for ay in row_anchors]
+        for entry in merged:
+            center = _entry_center(entry)
+            if center is None:
+                continue
+            cy = center[1]
+            best_idx = min(range(len(anchor_centers)), key=lambda i: abs(cy - anchor_centers[i]))
+            if abs(cy - anchor_centers[best_idx]) <= 78:
+                buckets[best_idx].append(entry)
+    else:
+        buckets = [[] for _ in row_bands]
+        anchor_centers = [y1 + 56 for y1, _y2 in row_bands]
+        for entry in merged:
+            center = _entry_center(entry)
+            if center is None:
+                continue
+            cy = center[1]
+            for idx, (y1, y2) in enumerate(row_bands):
+                if y1 <= cy <= y2:
+                    buckets[idx].append(entry)
+                    break
 
     rows: list[dict[str, Any]] = []
     for idx, bucket in enumerate(buckets):
@@ -541,32 +722,45 @@ def parse_exchange_shop_recipe_rows(
         recipe_name = ""
         for entry in bucket:
             t = _clean_text(entry.get("text"))
-            if any(sfx in t for sfx in ("缝制法", "粘制法", "织造法", "剪裁法", "取制法", "制造法", "缝制指南")):
+            if any(sfx in t for sfx in recipe_suffixes):
                 recipe_name = t
                 break
         if not recipe_name:
             continue
 
         base_good = next((g for g in rush_names if g in recipe_name), "")
-        locked = ("LEVEL" in upper) or ("等级" in joined) or ("已售罄" in joined)
+        sold_out = ("已售罄" in joined) or ("已兑换完" in joined)
+        level_locked = ("LEVEL" in upper) or ("等级" in joined)
+        locked = level_locked or sold_out
         rem_match = re.search(r"剩余\s*(\d+)\s*次", joined)
-        remaining = int(rem_match.group(1)) if rem_match else (0 if "已售罄" in joined else 1)
+        remaining = int(rem_match.group(1)) if rem_match else (0 if sold_out else 1)
 
         coin_cost = 0
         ticket_cost = 0
         for entry in bucket:
-            t = _clean_text(entry.get("text"))
+            t = _clean_text(entry.get("text")).replace("／", "/")
             if "/" not in t:
                 continue
             center = _entry_center(entry)
             cx = center[0] if center else 750
-            for _owned_raw, cost_raw in re.findall(
+            matched_pairs = re.findall(
                 r"([0-9]+(?:\.[0-9]+)?[kKmMwW万亿]?)\s*/\s*([0-9]+(?:\.[0-9]+)?[kKmMwW万亿]?)",
                 t,
-            ):
-                cost_val = parse_cn_number(cost_raw)
-                if cost_val is None or cost_val <= 0:
-                    continue
+            )
+            cost_candidates: list[int] = []
+            if matched_pairs:
+                for _owned_raw, cost_raw in matched_pairs:
+                    cost_val = parse_cn_number(cost_raw)
+                    if cost_val is not None and cost_val > 0:
+                        cost_candidates.append(cost_val)
+            else:
+                # 兼容红字余额被吞掉只留 "/4.8k" 的情形
+                for lead_cost_raw in re.findall(r"/\s*([0-9]+(?:\.[0-9]+)?[kKmMwW万亿]?)", t):
+                    cost_val = parse_cn_number(lead_cost_raw)
+                    if cost_val is not None and cost_val > 0:
+                        cost_candidates.append(cost_val)
+
+            for cost_val in cost_candidates:
                 if cx < 785 and coin_cost == 0:
                     coin_cost = cost_val
                 elif 785 <= cx < 880 and ticket_cost == 0:
@@ -576,8 +770,8 @@ def parse_exchange_shop_recipe_rows(
                 elif ticket_cost == 0:
                     ticket_cost = cost_val
 
-        y1, _y2 = row_bands[idx]
-        exchange_point = (1152, y1 + 56)
+        anchor_y = anchor_centers[idx] if idx < len(anchor_centers) else 200
+        exchange_point = (1152, max(165, min(650, anchor_y)))
         for entry in bucket:
             if "EXCHANGE" in _clean_text(entry.get("text")).upper():
                 center = _entry_center(entry)
@@ -590,6 +784,8 @@ def parse_exchange_shop_recipe_rows(
                 "recipe_name": recipe_name,
                 "base_good_name": base_good,
                 "locked": locked,
+                "sold_out": sold_out,
+                "level_locked": level_locked,
                 "remaining": remaining,
                 "coin_cost": coin_cost,
                 "ticket_cost": ticket_cost,
@@ -727,14 +923,33 @@ def parse_predeposit_balance(bal_entries: Sequence[Mapping[str, Any]]) -> Option
 
 def parse_predeposit_modal_qty(
     qty_entries: Sequence[Mapping[str, Any]],
+    *,
+    expected_max: Optional[int] = None,
 ) -> Optional[tuple[int, int]]:
-    """解析原料预存弹窗中的「当前选中 / 上限」分数（如 1 / 2500000）。"""
+    """解析原料预存弹窗中的「当前选中 / 上限」分数（如 1 / 2500000），支持已知上限的斜杠粘连兜底。"""
     merged = _safe_merge(qty_entries, max_gap_x=14, max_row_diff=12.0)
     for entry in merged:
         text = _clean_text(entry.get("text"))
         frac = _parse_fraction(text)
         if frac is not None and frac[1] > 0:
             return frac
+
+    if expected_max is not None and expected_max > 0:
+        max_str = str(int(expected_max))
+        for entry in merged:
+            compact = re.sub(r"[\s,，]+", "", _clean_text(entry.get("text")))
+            for token in re.findall(r"[0-9Il|\\]+", compact):
+                if not token.endswith(max_str):
+                    continue
+                prefix = token[: -len(max_str)]
+                if len(prefix) < 2 or prefix[-1] not in ("1", "I", "l", "|", "\\"):
+                    continue
+                cur_str = prefix[:-1]
+                if not cur_str.isdigit():
+                    continue
+                cur_val = int(cur_str)
+                if 0 < cur_val <= int(expected_max):
+                    return cur_val, int(expected_max)
     return None
 
 
@@ -761,16 +976,29 @@ def find_production_select_all_point(
     return None, "none"
 
 
+def _recipe_card_matches_target(card_text: str, target: str) -> bool:
+    if target in card_text:
+        return True
+    # 兼容展开页卡片底边左右微裁切（如 "花枕头缝制法" / "棉布料织造法" / "毛布料织造法"）
+    if len(target) >= 3:
+        suffix = target[1:]
+        if suffix in card_text and any(sfx in card_text for sfx in ("缝制法", "粘制法", "织造法", "剪裁法", "取制法", "制造法")):
+            return True
+    return False
+
+
 def find_all_production_recipe_card_points(
     card_entries: Sequence[Mapping[str, Any]],
     preferred_targets: Sequence[str],
     *,
     exclude_targets: Sequence[str] = (),
     catalog: Optional[dict[str, Any]] = None,
+    prison_level: int = 0,
+    expanded_grid: bool = False,
 ) -> list[tuple[str, tuple[int, int]]]:
-    """按优先级返回当前页全部已解锁且匹配白名单的配方卡片坐标列表（跳过「获取途径」锁卡）。"""
+    """按优先级返回当前页全部已解锁且匹配白名单的配方卡片坐标列表（支持 7x3 展开网格与防裁切匹配）。"""
     merged = _safe_merge(card_entries, max_gap_x=10, max_row_diff=12.0)
-    locked_xs: list[int] = []
+    locked_pts: list[tuple[int, int]] = []
     text_cards: list[tuple[str, int, int]] = []
 
     for entry in merged:
@@ -780,16 +1008,23 @@ def find_all_production_recipe_card_points(
             continue
         cx, cy = center
         if "获取途径" in text:
-            locked_xs.append(cx)
+            locked_pts.append((cx, cy))
             continue
         if len(text) >= 2:
             text_cards.append((text, cx, cy))
 
-    unlocked_cards = [
-        (text, cx, cy)
-        for text, cx, cy in text_cards
-        if not any(abs(cx - lx) <= 85 for lx in locked_xs)
-    ]
+    if expanded_grid:
+        unlocked_cards = [
+            (text, cx, cy)
+            for text, cx, cy in text_cards
+            if not any(abs(cx - lx) <= 85 and abs(cy - ly) <= 105 for lx, ly in locked_pts)
+        ]
+    else:
+        unlocked_cards = [
+            (text, cx, cy)
+            for text, cx, cy in text_cards
+            if not any(abs(cx - lx) <= 85 for lx, _ly in locked_pts)
+        ]
 
     excluded = {_clean_text(t) for t in exclude_targets if _clean_text(t)}
     ordered_targets: list[str] = []
@@ -801,10 +1036,17 @@ def find_all_production_recipe_card_points(
             ordered_targets.append(ct)
 
     strategy = catalog if isinstance(catalog, dict) else load_prison_strategy_catalog()
+    thresholds = strategy.get("thresholds") if isinstance(strategy.get("thresholds"), dict) else {}
+    late_level = int(thresholds.get("late_overflow_prison_level") or 20)
     rush_items = [
         item
         for item in (strategy.get("rush_leveling_goods") or ())
-        if isinstance(item, Mapping) and bool(item.get("daily_recommended", True))
+        if isinstance(item, Mapping)
+        and bool(item.get("daily_recommended", True))
+        and not (
+            int(prison_level) >= late_level
+            and bool(item.get("early_only_overflow_risk", False))
+        )
     ]
     rush_items.sort(
         key=lambda g: (
@@ -829,13 +1071,25 @@ def find_all_production_recipe_card_points(
     results: list[tuple[str, tuple[int, int]]] = []
     used_cards: set[int] = set()
     for target in ordered_targets:
-        for card_idx, (card_text, cx, cy) in enumerate(unlocked_cards):
+        matched_idx: Optional[int] = None
+        for card_idx, (card_text, _cx, _cy) in enumerate(unlocked_cards):
             if card_idx in used_cards:
                 continue
             if target in card_text:
-                used_cards.add(card_idx)
-                results.append((target, (cx, min(650, max(595, cy - 25)))))
+                matched_idx = card_idx
                 break
+        if matched_idx is None:
+            for card_idx, (card_text, _cx, _cy) in enumerate(unlocked_cards):
+                if card_idx in used_cards:
+                    continue
+                if _recipe_card_matches_target(card_text, target):
+                    matched_idx = card_idx
+                    break
+        if matched_idx is not None:
+            used_cards.add(matched_idx)
+            _, cx, cy = unlocked_cards[matched_idx]
+            tap_pt = (cx, max(195, cy - 35)) if expanded_grid else (cx, min(650, max(595, cy - 25)))
+            results.append((target, tap_pt))
     return results
 
 
@@ -1776,3 +2030,181 @@ def find_infirmary_enter_bubble_point(
     if "建设" in joined and not any(bad in joined for bad in ("加速", "立即完成")):
         return ROOM_BUBBLE_TOP_FALLBACK
     return None
+
+
+def parse_workshop_nav_modal(
+    entries: Sequence[Mapping[str, Any]],
+) -> list[tuple[int, tuple[int, int]]]:
+    """解析「车间导航」弹窗内 1~6 号生产车间槽位，仅返回已开启车间的 (编号, 点击坐标)。"""
+    merged = _safe_merge(entries, max_gap_x=14, max_row_diff=12.0)
+    buckets: list[list[dict[str, Any]]] = [[] for _ in WORKSHOP_NAV_SLOT_POINTS]
+    for entry in merged:
+        center = _entry_center(entry)
+        if center is None:
+            continue
+        cx = center[0]
+        best_idx = min(
+            range(len(WORKSHOP_NAV_SLOT_POINTS)),
+            key=lambda i: abs(cx - WORKSHOP_NAV_SLOT_POINTS[i][0]),
+        )
+        if abs(cx - WORKSHOP_NAV_SLOT_POINTS[best_idx][0]) <= 70:
+            buckets[best_idx].append(entry)
+
+    unlocked: list[tuple[int, tuple[int, int]]] = []
+    for idx, bucket in enumerate(buckets):
+        if not bucket:
+            continue
+        joined = "".join(_clean_text(e.get("text")) for e in bucket)
+        if any(bad in joined for bad in ("暂未开启", "未开启", "未解锁")):
+            continue
+        slot_label = f"{idx + 1:02d}"
+        if "生产车间" in joined or slot_label in joined:
+            unlocked.append((idx + 1, WORKSHOP_NAV_SLOT_POINTS[idx]))
+    return unlocked
+
+
+def parse_production_duration_buttons(
+    entries: Sequence[Mapping[str, Any]],
+    pref: str = "8h",
+) -> list[tuple[int, tuple[int, int]]]:
+    """动态识别排产右下角时长按钮（兼容 3h/6h/12h 与 2h/4h/8h），按偏好返回降级尝试序列。"""
+    merged = _safe_merge(entries, max_gap_x=12, max_row_diff=12.0)
+    parsed: list[tuple[int, tuple[int, int]]] = []
+    for entry in merged:
+        text = _clean_text(entry.get("text"))
+        m = re.search(r"(\d{1,2})\s*(?:小时|[hH])", text)
+        if not m:
+            continue
+        hours = int(m.group(1))
+        if hours not in (2, 3, 4, 6, 8, 10, 12):
+            continue
+        center = _entry_center(entry)
+        if center is not None:
+            parsed.append((hours, center))
+
+    if not parsed:
+        # 兼容无动态时长 OCR 的默认坐标（2h/4h/8h）
+        parsed = [
+            (2, PROD_DUR_2H_POINT),
+            (4, PROD_DUR_4H_POINT),
+            (8, PROD_DUR_8H_POINT),
+        ]
+    else:
+        parsed.sort(key=lambda item: item[0])
+
+    if pref == "2h":
+        return [parsed[0]]
+    if pref == "4h":
+        if len(parsed) >= 3:
+            return [parsed[1], parsed[0]]
+        if len(parsed) == 2:
+            return [parsed[1], parsed[0]]
+        return [parsed[0]]
+    # 默认 8h（或最大时长优先，原料不足逐档降级到最短档）
+    return list(reversed(parsed))
+
+
+def parse_production_power_overflow(
+    top_entries: Sequence[Mapping[str, Any]],
+) -> bool:
+    """检查排产顶栏预览电力是否已超限（used > max），用于防止超电开启生产。"""
+    joined = " ".join(
+        _clean_text(e.get("text"))
+        for e in _filter_top_bar_icon_noise(top_entries)
+        if isinstance(e, Mapping)
+    )
+    matches = re.findall(r"(\d{3,6})\s*/\s*(\d{3,6})", joined)
+    if not matches:
+        return False
+    used_str, cap_str = matches[-1]
+    used_val, cap_val = int(used_str), int(cap_str)
+    if cap_val <= 0:
+        return False
+    return used_val > cap_val
+
+
+def parse_purchase_station_cards(
+    header_entries: Sequence[Mapping[str, Any]],
+    body_entries: Sequence[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """解析原料采购站顶栏容量与可见采购订单卡（按 X 列分桶）。"""
+    merged_hdr = _safe_merge(header_entries, max_gap_x=14, max_row_diff=12.0)
+    hdr_joined = " ".join(_clean_text(e.get("text")) for e in merged_hdr)
+    raw_used: Optional[int] = None
+    raw_cap: Optional[int] = None
+    m_cap = re.search(r"(\d{1,5})\s*/\s*(\d{2,5})", hdr_joined)
+    if m_cap:
+        raw_used = int(m_cap.group(1))
+        raw_cap = int(m_cap.group(2))
+
+    daily_total: Optional[int] = None
+    m_cnt = re.search(r"每日订单数量\s*[：:]?\s*(\d{1,2})", hdr_joined)
+    if m_cnt:
+        daily_total = int(m_cnt.group(1))
+
+    merged_body = _safe_merge(body_entries, max_gap_x=12, max_row_diff=12.0)
+    title_anchors: list[tuple[str, int]] = []
+    for entry in sorted(merged_body, key=lambda e: (_entry_center(e) or (0, 0))[0]):
+        text = _clean_text(entry.get("text"))
+        center = _entry_center(entry)
+        if center is None or not text:
+            continue
+        cx, cy = center
+        if cy <= 165 and "订单" in text and len(text) >= 3:
+            if not any(abs(cx - ax) <= 130 for _, ax in title_anchors):
+                title_anchors.append((text, cx))
+
+    cards: list[dict[str, Any]] = []
+    for title_text, anchor_cx in title_anchors:
+        col_entries = [
+            e
+            for e in merged_body
+            if (_entry_center(e) is not None and abs(_entry_center(e)[0] - anchor_cx) <= 155)
+        ]
+        to_item = re.sub(r"订单$", "", title_text).strip()
+        if not to_item:
+            continue
+
+        to_qty = 0
+        req_qty = 0
+        owned_qty = 0
+        buy_point = (anchor_cx, 636)
+
+        for entry in col_entries:
+            text = _clean_text(entry.get("text"))
+            center = _entry_center(entry)
+            if not text or center is None:
+                continue
+            cx, cy = center
+            if 350 <= cy <= 505 and cx <= anchor_cx and re.fullmatch(r"\d{1,4}", text):
+                val = int(text)
+                if 1 <= val <= 5000:
+                    to_qty = val
+            elif 480 <= cy <= 645 and "/" in text:
+                frac = _parse_fraction(text)
+                if frac is not None and frac[0] > 0:
+                    req_qty, owned_qty = frac
+            elif cy >= 620 and "采购" in text:
+                buy_point = center
+
+        if to_qty <= 0 or req_qty <= 0:
+            continue
+        cards.append(
+            {
+                "title": title_text,
+                "to_item": to_item,
+                "to_qty": int(to_qty),
+                "req_qty": int(req_qty),
+                "owned_qty": int(owned_qty),
+                "can_afford": bool(owned_qty >= req_qty > 0),
+                "buy_point": buy_point,
+                "anchor_cx": int(anchor_cx),
+            }
+        )
+
+    return {
+        "raw_warehouse_used": raw_used,
+        "raw_warehouse_cap": raw_cap,
+        "daily_total": daily_total,
+        "cards": cards,
+    }

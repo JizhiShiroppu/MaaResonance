@@ -394,6 +394,49 @@ class PrisonPlannerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             sync_tool.sync_bwiki_prison_catalog(delay_seconds=0.5)
 
+    def test_lv21_raw_research_prereqs_and_deliverable_flag(self) -> None:
+        from maa_resonance.logic.planning import (
+            PrisonOrder,
+            evaluate_black_moon_order,
+            snapshot_from_account_payload,
+        )
+
+        snap_lv21 = snapshot_from_account_payload(
+            {
+                "uid": "8820083699",
+                "wallet": {"coins": 60_000_000, "huashi": 3960},
+                "prison": {
+                    "level": 21,
+                    "work_tickets": 1150,
+                    "dorm_count": 4,
+                    "production_workshop_count": 4,
+                    "buildings": {
+                        "power_center": 21,
+                        "research_center": 21,
+                        "raw_sewing": 4,
+                        "raw_plant": 4,
+                    },
+                },
+            }
+        )
+        rep = plan_prison(snap_lv21, PrisonPlanOptions(reserve_coins=50_000_000))
+        by_id = {r.building_id: r for r in rep.building_recommendations}
+        self.assertEqual(by_id["raw_sewing"].priority, "defer")
+        self.assertIn("研发中心 LV24", by_id["raw_sewing"].action)
+
+        # 按钮可交付(deliverable=True)时即使 OCR 漏读库存也判定 deliver
+        order_deliverable = PrisonOrder(
+            item_name="羊毛布料",
+            quantity=180,
+            order_type="daily",
+            stock_owned=0,
+            deliverable=True,
+        )
+        self.assertEqual(
+            evaluate_black_moon_order(order_deliverable, snap_lv21.prison, "rush_leveling").action,
+            "deliver",
+        )
+
     def test_prison_and_island_imports_do_not_load_growth_planner(self) -> None:
         import subprocess
         import sys

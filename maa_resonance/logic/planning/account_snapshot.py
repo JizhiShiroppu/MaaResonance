@@ -65,6 +65,7 @@ class PrisonOrder(BaseModel):
     quantity: int = 60
     order_type: Literal["daily", "weekly"] = "daily"
     stock_owned: int = 0
+    deliverable: bool = False
 
 
 class PurchaseOffer(BaseModel):

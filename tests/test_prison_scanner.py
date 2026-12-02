@@ -1296,6 +1296,77 @@ class PrisonPlanIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(agent_proc.returncode, 0, msg=agent_proc.stderr or agent_proc.stdout)
 
+    def test_single_box_glued_confinement_lv40_and_summary_actual_ticket_spend(self) -> None:
+        from maa_resonance.logic.planning.prison_executor import PrisonActionOutcome, PrisonRunReceipt
+        from maa_resonance.logic.planning.prison_planner import PrisonPlanOptions, plan_prison
+        from maa_resonance.logic.planning.prison_scanner import (
+            format_mxu_plain_summary,
+            parse_prison_grid_buildings,
+        )
+
+        grid = parse_prison_grid_buildings(
+            [
+                {"text": "禁闭室LV40", "box": [150, 420, 120, 24]},
+                {"text": "研发中心LV20", "box": [450, 220, 120, 24]},
+            ]
+        )
+        self.assertEqual(grid["buildings"]["confinement_room"], 4)
+        self.assertEqual(grid["buildings"]["research_center"], 20)
+
+        snap = snapshot_from_account_payload(
+            {
+                "uid": "8820083699",
+                "wallet": {"coins": 55_500_309, "huashi": 3900},
+                "prison": {
+                    "level": 21,
+                    "work_tickets": 350,
+                    "power_used": 21550,
+                    "power_max": 24600,
+                    "dorm_count": 3,
+                    "production_workshop_count": 3,
+                    "buildings": {"power_center": 21, "research_center": 21, "raw_sewing": 4},
+                },
+            }
+        )
+        report = plan_prison(snap, PrisonPlanOptions())
+        receipt = PrisonRunReceipt(
+            mode="execute_safe_auto",
+            scope="custom",
+            coins_before=56_620_309,
+            coins_after=55_500_309,
+            tickets_before=350,
+            tickets_after=150,
+            huashi_before=3900,
+            huashi_after=3900,
+            executed=[
+                PrisonActionOutcome(
+                    category="do",
+                    action_type="todo_claim",
+                    target="事项一览",
+                    status="executed",
+                    tickets_delta=200,
+                ),
+                PrisonActionOutcome(
+                    category="build",
+                    action_type="ws_machine_upgrade",
+                    target="1号生产车间#机台1",
+                    status="executed",
+                    coins_delta=-60_000,
+                    tickets_delta=-600,
+                ),
+                PrisonActionOutcome(
+                    category="build",
+                    action_type="ws_machine_upgrade",
+                    target="1号生产车间#机台2",
+                    status="executed",
+                    coins_delta=-60_000,
+                    tickets_delta=-600,
+                ),
+            ],
+        )
+        summary_lines = format_mxu_plain_summary(report, run_receipt=receipt)
+        self.assertTrue(any("工票 1,200" in line for line in summary_lines), msg=summary_lines)
+
 
 if __name__ == "__main__":
     unittest.main()

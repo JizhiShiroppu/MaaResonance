@@ -39,6 +39,7 @@ PRISON_BREAKOUT_KEYWORDS: tuple[str, ...] = (
 
 PRISON_PAN_SWIPES: tuple[tuple[str, tuple[int, int], tuple[int, int]], ...] = (
     ("top_left", (360, 220), (960, 500)),
+    ("top_upper", (640, 180), (640, 580)),
     ("top_right", (960, 300), (300, 300)),
     ("bottom_right", (960, 540), (360, 180)),
     ("bottom_left", (300, 360), (960, 360)),
@@ -120,6 +121,7 @@ LOCKED_HINTS: tuple[str, ...] = (
     "尚未解锁",
     "可解锁",
     "未开启",
+    "电力不足",
     "需整顿",
     "需研发",
     "整顿中心等级",
@@ -524,6 +526,33 @@ def _has_any_hint(text: str, hints: Sequence[str]) -> bool:
     return any(hint in text for hint in hints)
 
 
+_LOW_CAP_FACILITY_BUILDINGS = frozenset(
+    {
+        "confinement_room",
+        "infirmary",
+        "canteen",
+        "yard",
+        "visiting_room",
+        "security_center",
+        "parole_room",
+        "dormitory",
+        "production_workshop",
+        "raw_sewing",
+        "raw_synthetic",
+        "raw_plant",
+        "raw_animal",
+    }
+)
+
+
+def _sanitize_building_level(bid: str, lv: int) -> int:
+    """纠正单框尾部圆标粘连成 '0' 的虚假十倍等级（如 禁闭室LV40 -> 4），保留 研发/电力中心真实 LV20/30。"""
+    if lv >= 20 and lv % 10 == 0:
+        if bid in _LOW_CAP_FACILITY_BUILDINGS or lv > 35:
+            return lv // 10
+    return lv
+
+
 def parse_prison_grid_buildings(
     entries: Sequence[Mapping[str, Any]],
     *,
@@ -612,7 +641,7 @@ def parse_prison_grid_buildings(
         if workshop_match:
             unlocked_workshop_indices.add(int(workshop_match.group(1)))
 
-        lv = max(1, detected_level or 1)
+        lv = _sanitize_building_level(matched_bid, max(1, detected_level or 1))
         buildings[matched_bid] = max(buildings.get(matched_bid, 0), lv)
 
     return {
@@ -1122,8 +1151,10 @@ def format_mxu_plain_summary(
         lines.append(f"{growth_report.weekday_name}体力：{stages_short}（+{growth_report.expected_total_prisoners}囚犯）")
 
     if run_receipt is not None and run_receipt.mode == "execute_safe_auto":
-        spent_coins = max(0, int(run_receipt.coins_before) - int(run_receipt.coins_after))
-        spent_tickets = max(0, int(run_receipt.tickets_before) - int(run_receipt.tickets_after))
+        exec_spent_coins = sum(-int(o.coins_delta) for o in run_receipt.executed if int(o.coins_delta) < 0)
+        exec_spent_tickets = sum(-int(o.tickets_delta) for o in run_receipt.executed if int(o.tickets_delta) < 0)
+        spent_coins = exec_spent_coins if exec_spent_coins > 0 else max(0, int(run_receipt.coins_before) - int(run_receipt.coins_after))
+        spent_tickets = exec_spent_tickets if exec_spent_tickets > 0 else max(0, int(run_receipt.tickets_before) - int(run_receipt.tickets_after))
         spent_huashi = max(0, int(run_receipt.huashi_before) - int(run_receipt.huashi_after))
         lines.append(
             f"本次执行：完成 {len(run_receipt.executed)} 项 / 跳过 {len(run_receipt.skipped)} 项 / "

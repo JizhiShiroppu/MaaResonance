@@ -112,6 +112,22 @@ def _append_step(
         blocked_list.append(step)
 
 
+INTERMEDIATE_MATERIAL_FOR_GOOD: dict[str, tuple[str, ...]] = {
+    "棉花枕头": ("纯棉布料",),
+    "纯棉T恤": ("纯棉布料",),
+    "牛仔裤": ("牛仔布",),
+    "法兰绒靠垫": ("法兰绒",),
+    "法兰绒睡衣": ("法兰绒",),
+    "灯芯绒休闲裤": ("灯芯绒",),
+    "轻奢女装": ("羊毛布料",),
+    "花呢上衣": ("羊毛布料",),
+    "西服": ("西服面料",),
+    "蕾丝连衣裙": ("蕾丝花边",),
+    "真丝睡衣": ("丝绸布料",),
+    "羊绒衫": ("羊毛布料",),
+}
+
+
 def build_prison_execution_plan(
     snapshot: AccountSnapshot,
     prison_report: PrisonPlanReport,
@@ -491,7 +507,7 @@ def build_prison_execution_plan(
                 )
             )
 
-    # 推荐车间轮换排产
+    # 推荐车间轮换排产（前置订单急需成品的必需中间布料）
     if prison_report.phase == "rush_leveling":
         rush_goods = strategy.get("rush_leveling_goods") if isinstance(strategy.get("rush_leveling_goods"), list) else []
         late_level = int(thresholds.get("late_overflow_prison_level") or 20)
@@ -499,6 +515,11 @@ def build_prison_execution_plan(
         fin_cap = int(prison.finished_warehouse_cap)
         near_full = fin_cap > 0 and (float(prison.finished_warehouse_used) / float(fin_cap)) >= warn_ratio
         effective_lv = max(1, int(prison.level))
+
+        urgent_intermediates: set[str] = set()
+        for ug in urgent_items:
+            for mat_name in INTERMEDIATE_MATERIAL_FOR_GOOD.get(ug, ()):
+                urgent_intermediates.add(mat_name)
 
         candidates: list[dict[str, Any]] = []
         for item in rush_goods:
@@ -508,7 +529,7 @@ def build_prison_execution_plan(
             if not name:
                 continue
             guide_idx = int(item.get("guide_index") or 1)
-            if guide_idx > effective_lv and name not in urgent_items:
+            if guide_idx > effective_lv and name not in urgent_items and name not in urgent_intermediates:
                 continue
             if not bool(item.get("daily_recommended", True)) and name not in urgent_items:
                 continue
@@ -527,17 +548,30 @@ def build_prison_execution_plan(
                 continue
             candidates.append(item)
 
+        def _cand_tier(g: dict[str, Any]) -> int:
+            g_name = str(g.get("name") or "")
+            if g_name in urgent_intermediates:
+                return 0
+            if g_name in urgent_items:
+                return 1
+            return 2
+
         candidates.sort(
             key=lambda g: (
-                0 if str(g.get("name") or "") in urgent_items else 1,
+                _cand_tier(g),
                 1 if bool(g.get("defer_until_surplus", False)) else 0,
                 -int(g.get("rating") if g.get("rating") is not None else 1),
                 int(g.get("guide_index") or 99),
             )
         )
-        for rank, item in enumerate(candidates[:6]):
+        for rank, item in enumerate(candidates[:12]):
             g_name = str(item.get("name") or "")
-            tag = "补单急产" if g_name in urgent_items else "轮换防爆仓排产"
+            if g_name in urgent_intermediates:
+                tag = "订单所需中间布料急产"
+            elif g_name in urgent_items:
+                tag = "补单急产"
+            else:
+                tag = "轮换防爆仓排产"
             do_actions.append(
                 PrisonActionStep(
                     category="do",

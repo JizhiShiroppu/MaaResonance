@@ -372,14 +372,14 @@
   "raw_workshop_upgrades": [
     {"from_level": 0, "to_level": 1, "coins": 100000, "power_cost": 600, "prisoner_slots": 6, "extra_output_percent": 0.0, "build_minutes": 5},
     {"from_level": 1, "to_level": 2, "coins": 300000, "power_cost": 700, "prisoner_slots": 7, "extra_output_percent": 2.0, "build_minutes": 15, "required_research_level": 7},
-    {"from_level": 2, "to_level": 3, "coins": 600000, "power_cost": 800, "prisoner_slots": 8, "extra_output_percent": 3.0, "build_minutes": 30, "required_research_level": 7},
-    {"from_level": 3, "to_level": 4, "coins": 1000000, "power_cost": 900, "prisoner_slots": 9, "extra_output_percent": 4.0, "build_minutes": 60, "required_research_level": 7},
-    {"from_level": 4, "to_level": 5, "coins": 1500000, "power_cost": 1000, "prisoner_slots": 10, "extra_output_percent": 5.0, "build_minutes": 90, "required_research_level": 7},
-    {"from_level": 5, "to_level": 6, "coins": 2100000, "power_cost": 1100, "prisoner_slots": 11, "extra_output_percent": 6.0, "build_minutes": 120, "required_research_level": 7},
-    {"from_level": 6, "to_level": 7, "coins": 2800000, "power_cost": 1200, "prisoner_slots": 12, "extra_output_percent": 7.0, "build_minutes": 180, "required_research_level": 7},
-    {"from_level": 7, "to_level": 8, "coins": 3600000, "power_cost": 1300, "prisoner_slots": 13, "extra_output_percent": 8.0, "build_minutes": 240, "required_research_level": 7},
-    {"from_level": 8, "to_level": 9, "coins": 4500000, "power_cost": 1400, "prisoner_slots": 14, "extra_output_percent": 9.0, "build_minutes": 360, "required_research_level": 7},
-    {"from_level": 9, "to_level": 10, "coins": 5500000, "power_cost": 1500, "prisoner_slots": 15, "extra_output_percent": 10.0, "build_minutes": 480, "required_research_level": 7}
+    {"from_level": 2, "to_level": 3, "coins": 600000, "power_cost": 800, "prisoner_slots": 8, "extra_output_percent": 3.0, "build_minutes": 30, "required_research_level": 13},
+    {"from_level": 3, "to_level": 4, "coins": 1000000, "power_cost": 900, "prisoner_slots": 9, "extra_output_percent": 4.0, "build_minutes": 60, "required_research_level": 19},
+    {"from_level": 4, "to_level": 5, "coins": 1500000, "power_cost": 1000, "prisoner_slots": 10, "extra_output_percent": 5.0, "build_minutes": 90, "required_research_level": 24},
+    {"from_level": 5, "to_level": 6, "coins": 2100000, "power_cost": 1100, "prisoner_slots": 11, "extra_output_percent": 6.0, "build_minutes": 120, "required_research_level": 29},
+    {"from_level": 6, "to_level": 7, "coins": 2800000, "power_cost": 1200, "prisoner_slots": 12, "extra_output_percent": 7.0, "build_minutes": 180, "required_research_level": 34},
+    {"from_level": 7, "to_level": 8, "coins": 3600000, "power_cost": 1300, "prisoner_slots": 13, "extra_output_percent": 8.0, "build_minutes": 240, "required_research_level": 39},
+    {"from_level": 8, "to_level": 9, "coins": 4500000, "power_cost": 1400, "prisoner_slots": 14, "extra_output_percent": 9.0, "build_minutes": 360, "required_research_level": 44},
+    {"from_level": 9, "to_level": 10, "coins": 5500000, "power_cost": 1500, "prisoner_slots": 15, "extra_output_percent": 10.0, "build_minutes": 480, "required_research_level": 49}
   ],
   "rush_leveling_goods": [
     {"name": "尼龙晴雨伞", "guide_index": 1, "rating": 2, "daily_recommended": true, "weekly_recommended": true, "early_only_overflow_risk": false, "defer_until_surplus": false, "notes": "前期主力冲级高效单品"},

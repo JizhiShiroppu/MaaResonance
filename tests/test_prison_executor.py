@@ -400,6 +400,35 @@ class PrisonExecutorTests(unittest.TestCase):
             any("云岫桥基地" in g.title and "云岫桥基地" in " ".join(g.steps) for g in guides_remote)
         )
 
+    def test_intermediate_materials_prioritized_for_urgent_orders_at_lv21(self) -> None:
+        snap_lv21 = snapshot_from_account_payload(
+            {
+                "uid": "8820083699",
+                "wallet": {"coins": 60_000_000, "huashi": 3960},
+                "prison": {
+                    "level": 21,
+                    "work_tickets": 1150,
+                    "dorm_count": 4,
+                    "production_workshop_count": 4,
+                    "buildings": {"power_center": 21, "research_center": 21, "raw_plant": 4},
+                    "active_orders": [
+                        {"item_name": "棉花枕头", "quantity": 180, "order_type": "daily", "stock_owned": 70},
+                        {"item_name": "法兰绒靠垫", "quantity": 120, "order_type": "daily", "stock_owned": 0},
+                    ],
+                },
+            }
+        )
+        rep = plan_prison(snap_lv21, PrisonPlanOptions(reserve_coins=50_000_000))
+        plan = build_prison_execution_plan(snap_lv21, rep, PrisonPlanOptions(reserve_coins=50_000_000))
+        produce_targets = [s.target for s in plan.do_actions if s.allowed and s.action_type == "produce_good"]
+        self.assertIn("纯棉布料", produce_targets[:3])
+        self.assertIn("法兰绒", produce_targets[:3])
+        self.assertNotIn("牛仔布", produce_targets)
+        self.assertNotIn("牛仔裤", produce_targets)
+        build_targets = {s.target: s for s in plan.build_actions}
+        self.assertFalse(build_targets["植物纤维原料车间"].allowed)
+        self.assertIn("LV24", build_targets["植物纤维原料车间"].blocked_reason)
+
 
 if __name__ == "__main__":
     unittest.main()

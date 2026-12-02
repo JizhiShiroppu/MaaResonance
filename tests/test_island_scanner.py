@@ -388,6 +388,28 @@ class IslandScannerTest(unittest.TestCase):
         self.assertFalse(empty_dash["clean_remaining_known"])
         self.assertFalse(empty_dash["help_remaining_known"])
 
+        # 实机回归：左栏 4/5 被 OCR 粘连为 445理中心，不得把右栏 3/3 串位塞进 help_remaining
+        glued_help_dash = [
+            {"box": [846, 83, 135, 61], "text": "445理中心"},
+            {"box": [848, 67, 54, 16], "text": "帮助次数"},
+            {"box": [978, 91, 72, 42], "text": "3/3"},
+        ]
+        st_glued = parse_friend_island_status(glued_help_dash, cinfo0, [], [])
+        self.assertTrue(st_glued["help_remaining_known"])
+        self.assertEqual(st_glued["help_remaining"], 4)
+        self.assertEqual(st_glued["help_max"], 5)
+        self.assertTrue(st_glued["clean_remaining_known"])
+        self.assertEqual(st_glued["clean_remaining"], 3)
+        self.assertEqual(st_glued["clean_max"], 3)
+
+        missing_help_dash = [
+            {"box": [978, 91, 72, 42], "text": "3/3"},
+        ]
+        st_missing_help = parse_friend_island_status(missing_help_dash, cinfo0, [], [])
+        self.assertFalse(st_missing_help["help_remaining_known"])
+        self.assertTrue(st_missing_help["clean_remaining_known"])
+        self.assertEqual(st_missing_help["clean_remaining"], 3)
+
         rep_basic_1611 = [
             {"box": [513, 409, 78, 25], "score": 0.999921, "text": "经营天数"},
             {"box": [514, 433, 40, 23], "score": 0.999046, "text": "806"},

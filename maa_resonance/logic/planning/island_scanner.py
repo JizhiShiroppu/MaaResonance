@@ -1347,25 +1347,55 @@ def parse_friend_island_status(
         "like_point": None,
         "next_point": None,
     }
-    dash_items = sorted(
-        (
-            (_entry_center(e)[0], _clean_text(e.get("text")))  # type: ignore[index]
-            for e in dash_entries
-            if isinstance(e, Mapping) and _entry_center(e) is not None and "/" in _clean_text(e.get("text"))
-        ),
-        key=lambda item: item[0],
-    )
-    ratios: list[tuple[int, int]] = []
-    for _, txt in dash_items:
+    unpositioned_ratios: list[tuple[int, int]] = []
+    help_entries_left: list[str] = []
+    for e in dash_entries:
+        if not isinstance(e, Mapping):
+            continue
+        txt = _clean_text(e.get("text"))
+        if not txt:
+            continue
+        pt = _entry_center(e)
+        if pt is None:
+            m = _RATIO_RE.search(txt)
+            if m:
+                unpositioned_ratios.append((int(m.group(1)), int(m.group(2))))
+            continue
+        cx = pt[0]
+        if cx < 965:
+            help_entries_left.append(txt)
         m = _RATIO_RE.search(txt)
-        if m:
-            ratios.append((int(m.group(1)), int(m.group(2))))
-    if len(ratios) >= 1:
-        out["help_remaining"], out["help_max"] = ratios[0]
-        out["help_remaining_known"] = True
-    if len(ratios) >= 2:
-        out["clean_remaining"], out["clean_max"] = ratios[1]
-        out["clean_remaining_known"] = True
+        if not m:
+            continue
+        num, den = int(m.group(1)), int(m.group(2))
+        if cx < 965 and not out["help_remaining_known"]:
+            out["help_remaining"], out["help_max"] = num, den
+            out["help_remaining_known"] = True
+        elif 965 <= cx < 1075 and not out["clean_remaining_known"]:
+            out["clean_remaining"], out["clean_max"] = num, den
+            out["clean_remaining_known"] = True
+
+    if not out["help_remaining_known"]:
+        for txt in help_entries_left:
+            m_glued = re.search(r"(?<!\d)([0-5])[14/I|l]5(?!\d)", txt)
+            if m_glued:
+                out["help_remaining"] = int(m_glued.group(1))
+                out["help_max"] = 5
+                out["help_remaining_known"] = True
+                break
+
+    if not out["help_remaining_known"] and unpositioned_ratios:
+        for num, den in unpositioned_ratios:
+            if den == 5:
+                out["help_remaining"], out["help_max"] = num, den
+                out["help_remaining_known"] = True
+                break
+    if not out["clean_remaining_known"] and unpositioned_ratios:
+        for num, den in unpositioned_ratios:
+            if den == 3:
+                out["clean_remaining"], out["clean_max"] = num, den
+                out["clean_remaining_known"] = True
+                break
 
     best_name_key: tuple[float, int] | None = None
     for e in info_entries:

@@ -305,6 +305,7 @@ def evaluate_black_moon_order(
     warn_ratio = float(thresholds.get("warehouse_overflow_warning_ratio") or 0.8)
     cap = int(prison.finished_warehouse_cap)
     near_full = cap > 0 and (float(prison.finished_warehouse_used) / float(cap)) >= warn_ratio
+    is_deliverable_now = bool(getattr(order, "deliverable", False)) or (stock_owned >= int(order.quantity))
     if bool(good.get("early_only_overflow_risk", False)):
         if prison.level >= late_level or near_full:
             return OrderDecision(
@@ -319,7 +320,7 @@ def evaluate_black_moon_order(
                 reason=f"《{item_name}》在后期（整顿 LV{late_level}+ 或高仓占）极易爆仓，按攻略避坑停止大量排产并跳过该单。",
             )
         action: Literal["deliver", "produce_then_deliver"] = (
-            "deliver" if stock_owned >= order.quantity else "produce_then_deliver"
+            "deliver" if is_deliverable_now else "produce_then_deliver"
         )
         return OrderDecision(
             item_name=item_name,
@@ -334,7 +335,7 @@ def evaluate_black_moon_order(
             reason=f"前期冲级白名单货物，可{('直接交付' if action == 'deliver' else '按需排产后交付')}；注意控制仓占，后期易爆仓。",
         )
 
-    action = "deliver" if stock_owned >= order.quantity else "produce_then_deliver"
+    action = "deliver" if is_deliverable_now else "produce_then_deliver"
     note_extra = "（前期不建议优先做，等其他主力冲级货不太缺后再排产）" if defer_until_surplus else ""
     return OrderDecision(
         item_name=item_name,

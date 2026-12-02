@@ -1338,13 +1338,15 @@ def _run_zero_cost_monster_battle(
                 "prefer_native_auto": True,
                 "play_mode": "fast_rush",
                 "max_steps": 600,
-                "enable_leader_skill": True,
+                "prefer_leader_skill": True,
+                "skip_sibling_node_lookup": True,
             }
         ),
     )
     battle_action.run(context, battle_arg)
 
     # 战后结算循环：识别胜利/失败/下一步/空白退出，直到回到自家或好友海岛主界面
+    network_confirm_retries = 0
     for settle_step in range(18):
         frame = safe_screencap(context)
         if frame is None:
@@ -1358,6 +1360,19 @@ def _run_zero_cost_monster_battle(
 
         center_e = ocr_roi(context, frame, f"{prefix}SettleCenter{settle_step}", (120, 80, 1040, 625))
         center_txt = "".join(str(e.get("text") or "") for e in center_e if isinstance(e, dict)).replace(" ", "")
+        if any(kw in center_txt for kw in ("当前网络不佳", "请尝试重新连接")) and network_confirm_retries < 3:
+            confirm_pt = (780, 495)
+            for e in center_e:
+                if isinstance(e, dict):
+                    etxt = str(e.get("text") or "").replace(" ", "")
+                    if any(kw in etxt for kw in ("确认", "确定")) and "center_x" in e and "center_y" in e:
+                        confirm_pt = (int(round(float(e["center_x"]))), int(round(float(e["center_y"]))))
+                        break
+            network_confirm_retries += 1
+            tap_point(context, f"{prefix}SettleNetConfirm{settle_step}", confirm_pt)
+            sleep_with_stop(context, 2.5)
+            continue
+
         if any(kw in center_txt for kw in ("作战失败", "挑战失败", "重新挑战")):
             tap_point(context, f"{prefix}DefeatBack", ISLAND_BACK_POINT)
             sleep_with_stop(context, 1.5)
