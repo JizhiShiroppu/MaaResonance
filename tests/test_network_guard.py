@@ -592,7 +592,7 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
         self.assertEqual(iface.get("global_option"), ["NetworkReconnectGuard"])
         opts = iface.get("option") or {}
         guard_opt = opts["NetworkReconnectGuard"]
-        self.assertEqual(guard_opt["default_case"], "No")
+        self.assertEqual(guard_opt["default_case"], "Yes")
         self.assertEqual(opts["NetworkReconnectAdbAutoRestart"]["controller"], ["ADB"])
         self.assertEqual(
             opts["NetworkReconnectPcAlert"]["controller"],
@@ -602,8 +602,8 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
         common_pipe = json.loads(
             (ROOT / "assets/resource/base/pipeline/common/network_guard.json").read_text(encoding="utf-8")
         )
-        self.assertFalse(common_pipe["CommonNetworkPoorGuard"]["enabled"])
-        self.assertFalse(common_pipe["CommonNetworkGuardConfig"]["attach"]["enabled"])
+        self.assertTrue(common_pipe["CommonNetworkPoorGuard"]["enabled"])
+        self.assertTrue(common_pipe["CommonNetworkGuardConfig"]["attach"]["enabled"])
         for node in common_pipe.values():
             act = node.get("action")
             act_type = act.get("type") if isinstance(act, dict) else act
@@ -620,10 +620,46 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
             ("assets/resource/base/pipeline/daily/event_story_daily.json", "EventStoryDailyLoop"),
             ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryStart"),
             ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryPostRestartStart"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryObserveAfterStep001"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryObserveAfterStep002"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryObserveAfterStep003"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryObserveFinal"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryPostRestartObserveAfterStep001"),
+            ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryPostRestartObserveAfterStep002"),
         ]
         for rel_path, loop_name in expected_loops:
             pipe = json.loads((ROOT / rel_path).read_text(encoding="utf-8"))
             self.assertEqual(pipe[loop_name]["next"][0], "[JumpBack]CommonNetworkPoorGuard", msg=f"{rel_path}:{loop_name}")
+
+        business_pipe = json.loads(
+            (ROOT / "assets/resource/base/pipeline/business/trade/manual_two_city_business.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        expected_business_guards = {
+            "ManualTwoCityBusinessTravelMonitor": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessFightMonitor": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessStartupTravelRecover": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessTravelPickupContinue": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessWaitImpactDrillWindow": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessFightFormationReady": "ManualTwoCityBusinessAfterRestartTravelCheck",
+            "ManualTwoCityBusinessBuyPageReady": "ManualTwoCityBusinessAfterRestartRecoverBuy",
+            "ManualTwoCityBusinessSellPageReady": "ManualTwoCityBusinessAfterRestartRecoverSell",
+            "ManualTwoCityBusinessWaitSellReportAfterConfirm": "ManualTwoCityBusinessAfterRestartRecoverSell",
+            "ManualTwoCityBusinessWaitSellReportAfterRetry": "ManualTwoCityBusinessAfterRestartRecoverSell",
+            "ManualTwoCityBusinessOpenCurrentCityStart": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessTradeOutletDispatch": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessAfterSell": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessDrinkLoop": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessAfterStrengthRecovery": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessStrengthRecoveryResume": "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
+            "ManualTwoCityBusinessMoveToDestination": "ManualTwoCityBusinessAfterRestartRecoverDepart",
+            "ManualTwoCityBusinessTapGoDestination": "ManualTwoCityBusinessAfterRestartRecoverDepart",
+        }
+        for node_name, reenter_name in expected_business_guards.items():
+            nxt = business_pipe[node_name]["next"]
+            self.assertEqual(nxt[0], "[JumpBack]CommonNetworkPoorGuard", msg=node_name)
+            self.assertEqual(nxt[1], reenter_name, msg=node_name)
 
         with _real_maa_resource() as Resource:
             if Resource is None:
@@ -639,11 +675,16 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
             f"assert res.post_bundle({str(ROOT / 'assets/resource/base')!r}).wait().succeeded; "
             f"assert res.post_bundle({str(ROOT / 'assets/resource/pc')!r}).wait().succeeded; "
             "node = res.get_node_data('CommonNetworkPoorGuard'); "
-            "assert node is not None and node['enabled'] is False; "
+            "assert node is not None and node['enabled'] is True; "
             "assert res.get_node_data('CommonNetworkGuardConfig') is not None; "
             "assert res.get_node_data('CoopAssaultAfterRestartReenter') is not None; "
             "assert res.get_node_data('EventStageFarmAfterRestartReenter') is not None; "
             "assert res.get_node_data('EventStoryDailyAfterRestartReenter') is not None; "
+            "assert res.get_node_data('ManualTwoCityBusinessAfterRestartTravelCheck') is not None; "
+            "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverBuy') is not None; "
+            "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverSell') is not None; "
+            "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverCurrentCity') is not None; "
+            "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverDepart') is not None; "
         )
         res_proc = subprocess.run(
             [sys.executable, "-c", res_script],
@@ -673,6 +714,87 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(agent_proc.returncode, 0, msg=agent_proc.stderr or agent_proc.stdout)
+
+    def test_travel_screen_entries_detection(self) -> None:
+        from maa_resonance.logic.wake_up import is_game_screen_entries, is_travel_screen_entries
+
+        for sample in (
+            [{"text": "剩余行程 120km"}],
+            [{"text": "自动巡航中"}],
+            [{"text": "列车已经到站"}],
+            [{"text": "进入站点"}],
+            [{"text": "护卫队迎击"}],
+            [{"text": "目的地 修格里城"}, {"text": "128km"}],
+        ):
+            self.assertTrue(is_travel_screen_entries(sample), msg=str(sample))
+
+        self.assertTrue(is_game_screen_entries([{"text": "剩余行程"}]))
+        self.assertTrue(is_game_screen_entries([{"text": "巡航"}]))
+
+        for non_travel in (
+            [{"text": "整备列车"}, {"text": "客运管理"}],
+            [{"text": "当前网络不佳，请尝试重新连接"}],
+            [{"text": "目的地 修格里城"}],
+            [],
+        ):
+            self.assertFalse(is_travel_screen_entries(non_travel), msg=str(non_travel))
+
+    def test_wake_up_to_lobby_allow_travel_ready_and_invoke_flag(self) -> None:
+        with _real_maa_resource() as Resource:
+            if Resource is None:
+                self.skipTest("maafw is not installed")
+            import agent.wake_up_action as wake_up_action
+
+            frame = _make_clean_bgr()
+            ctx = SimpleNamespace(
+                tasker=SimpleNamespace(stopping=False, controller=SimpleNamespace(type="adb")),
+                run_action=Mock(),
+            )
+            taps: list[tuple[int, int]] = []
+
+            with (
+                patch.object(wake_up_action, "safe_screencap", return_value=frame),
+                patch.object(wake_up_action, "is_drawer", return_value=(False, [])),
+                patch.object(wake_up_action, "is_lobby", return_value=False),
+                patch.object(wake_up_action, "ocr_roi", return_value=[{"text": "剩余行程"}, {"text": "巡航"}]),
+                patch.object(wake_up_action, "tap_point", side_effect=lambda _c, _n, pt: taps.append(pt) or True),
+                patch.object(wake_up_action, "sleep_with_stop", return_value=True),
+            ):
+                self.assertTrue(
+                    wake_up_action.run_wake_up_to_lobby(
+                        ctx,
+                        allow_travel_ready=True,
+                        max_steps=3,
+                    )
+                )
+                self.assertEqual(taps, [])
+                ctx.run_action.assert_not_called()
+
+                # With allow_travel_ready=False, travel HUD is NOT treated as ready
+                self.assertFalse(
+                    wake_up_action.run_wake_up_to_lobby(
+                        ctx,
+                        allow_travel_ready=False,
+                        allow_blind_dismiss=False,
+                        max_steps=1,
+                    )
+                )
+
+        import agent.utils.network_guard as ng
+
+        ctx = SimpleNamespace(
+            tasker=SimpleNamespace(stopping=False, controller=SimpleNamespace(type="adb")),
+            run_action=Mock(),
+        )
+        captured_kwargs: dict[str, object] = {}
+
+        def fake_wake(*_args, **kwargs):
+            captured_kwargs.update(kwargs)
+            return True
+
+        with patch.object(ng, "run_wake_up_to_lobby", side_effect=fake_wake):
+            self.assertTrue(ng._invoke_wake_up_to_lobby(ctx, prefix="NetGuardTest"))
+        self.assertIs(captured_kwargs.get("allow_travel_ready"), True)
 
 
 if __name__ == "__main__":

@@ -264,6 +264,7 @@ def _invoke_wake_up_to_lobby(context: Any, *, prefix: str) -> bool:
             auto_launch_adb=True,
             auto_confirm_small_update=True,
             allow_blind_dismiss=True,
+            allow_travel_ready=True,
             max_download_mb=200.0,
             max_steps=42,
         )

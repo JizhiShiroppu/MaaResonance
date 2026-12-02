@@ -25,6 +25,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -72,6 +73,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -439,6 +441,29 @@
             }
         },
         "post_delay": 900,
+        "next": "StateRecoveryObserveAfterStep001"
+    },
+    "StateRecoveryCloseBattleSettlement": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": [
+                    "作战胜利",
+                    "作战失败",
+                    "蜃息岛稳定指数"
+                ]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [
+                    640,
+                    660
+                ]
+            }
+        },
+        "post_delay": 1200,
         "next": "StateRecoveryObserveAfterStep001"
     },
     "StateRecoveryCloseRouteLossReport": {
@@ -913,6 +938,7 @@
         },
         "timeout": 8000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -929,6 +955,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -959,6 +986,7 @@
         },
         "timeout": 8000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -975,6 +1003,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -1005,6 +1034,7 @@
         },
         "timeout": 8000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -1021,6 +1051,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -1051,6 +1082,7 @@
         },
         "timeout": 8000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -1065,6 +1097,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -1094,6 +1127,7 @@
         },
         "timeout": 10000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -1110,6 +1144,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",
@@ -1140,6 +1175,7 @@
         },
         "timeout": 10000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
             "StateRecoveryMainMapReadyByTemplate",
             "StateRecoveryMainMapReadyByOcr",
             "StateRecoveryTravelRouteEvent",
@@ -1156,6 +1192,7 @@
             "StateRecoveryConfirmPlainPopup",
             "StateRecoveryCloseRouteMapDetail",
             "StateRecoveryCloseBuySellReport",
+            "StateRecoveryCloseBattleSettlement",
             "StateRecoveryCloseRouteLossReport",
             "StateRecoveryEnterArrivedCity",
             "StateRecoveryCloseStrengthPrompt",

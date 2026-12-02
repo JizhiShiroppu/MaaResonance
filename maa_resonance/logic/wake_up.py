@@ -126,9 +126,25 @@ def is_game_screen_entries(entries: list[dict[str, Any]]) -> bool:
         "访问地区",
         "作息",
         "作战终端",
+        "剩余行程",
+        "巡航",
         "RESONANCESOLSTICE",
     )
     return any(m in t for t in texts for m in game_markers) or is_loading_screen(entries)
+
+
+def is_travel_screen_entries(entries: list[dict[str, Any]]) -> bool:
+    """Return True when full-screen OCR shows an active train travel / route screen."""
+    texts = [_clean(e.get("text")) for e in entries if isinstance(e, dict)]
+    if any(
+        kw in t
+        for t in texts
+        for kw in ("剩余行程", "巡航", "列车已经到站", "进入站点", "护卫队迎击")
+    ):
+        return True
+    has_dest = any("目的地" in t for t in texts)
+    has_km_or_auto = any("KM" in t.upper() or "自动行驶" in t for t in texts)
+    return has_dest and has_km_or_auto
 
 
 def is_subpage_screen(entries: list[dict[str, Any]]) -> bool:

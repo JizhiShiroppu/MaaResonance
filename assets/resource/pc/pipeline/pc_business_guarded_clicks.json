@@ -239,6 +239,20 @@
             }
         }
     },
+    "StateRecoveryCloseBattleSettlement": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "guarded_click",
+                "custom_action_param": {
+                    "target": [
+                        640,
+                        660
+                    ]
+                }
+            }
+        }
+    },
     "StateRecoveryCloseRouteLossReport": {
         "action": {
             "type": "Custom",

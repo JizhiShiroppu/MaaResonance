@@ -1,6 +1,6 @@
 {
     "CommonNetworkPoorGuard": {
-        "enabled": false,
+        "enabled": true,
         "recognition": "Custom",
         "custom_recognition": "network_poor_popup_detect",
         "action": "Custom",
@@ -10,7 +10,7 @@
     "CommonNetworkGuardConfig": {
         "action": "DoNothing",
         "attach": {
-            "enabled": false,
+            "enabled": true,
             "max_retries": 10,
             "window_sec": 120.0,
             "retry_wait_sec": 2.0,

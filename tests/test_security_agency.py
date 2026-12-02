@@ -639,6 +639,38 @@ class SecurityAgencyLogicTest(unittest.TestCase):
         self.assertIsNotNone(selected)
         self.assertEqual(selected["city_name"], "曼德矿场")
 
+    def test_settle_arrest_action_handles_rect_without_len(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import agent.security_agency_action as saa
+
+        rect_like = SimpleNamespace(x=1080, y=350, w=80, h=36)
+        action = saa.SecurityAgencySettleArrestAction()
+        argv = SimpleNamespace(
+            node_name="SecurityAgencySettleArrest",
+            custom_action_param="{}",
+            reco_detail=SimpleNamespace(box=rect_like),
+        )
+        ctx = SimpleNamespace(tasker=SimpleNamespace(stopping=False), get_node_data=lambda _n: None)
+        tapped: list[tuple[int, int]] = []
+
+        def fake_tap(_ctx, _name, pt):
+            tapped.append(pt)
+            return True
+
+        with (
+            patch.object(saa, "_read_security_options", return_value={"arrest_mode": "auto_one"}),
+            patch.object(saa, "_tap_point", side_effect=fake_tap),
+            patch.object(saa, "sleep_with_stop", return_value=True),
+            patch.object(saa, "safe_screencap", return_value=np.zeros((720, 1280, 3), dtype=np.uint8)),
+            patch.object(saa, "_ocr_roi", return_value=[]),
+        ):
+            ok = action.run(ctx, argv)
+
+        self.assertTrue(ok)
+        self.assertEqual(tapped, [(1120, 368)])
+
 
 if __name__ == "__main__":
     unittest.main()

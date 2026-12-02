@@ -324,6 +324,64 @@ class BattleAutoplayLogicTest(unittest.TestCase):
         # 1 sleep for hud_on standby + 2 sleeps for the 2 blank cutscene frames, then immediate exit on 1st victory frame!
         self.assertEqual(len(sleeps), 3)
 
+    def test_skip_sibling_node_lookup_and_no_premature_discard_before_native_auto(self) -> None:
+        get_calls: list[str] = []
+        ctx_lookup = SimpleNamespace(get_node_data=lambda name: get_calls.append(name) or {})
+        argv_skip = SimpleNamespace(
+            node_name="IslandPlanOwnMobRound0_FightBattle",
+            custom_action_param='{"play_mode": "fast_rush", "skip_sibling_node_lookup": true, "prefer_leader_skill": true}',
+        )
+        resolved = baa._resolve_action_params(ctx_lookup, argv_skip)
+        self.assertEqual(get_calls, [])
+        self.assertTrue(resolved["prefer_leader_skill"])
+
+        blank_frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        # Frame 1: blank/loading HUD (hand_ready=False, native_auto=False); Frame 2: hud_on -> exits on victory
+        hud_on = self._make_hud_frame(native_auto_on=True)
+        frames = iter([blank_frame, hud_on])
+        now = [0.0]
+        actions_called: list[str] = []
+
+        def fake_sleep(_ctx, sec: float, **_kw) -> bool:
+            now[0] += float(sec)
+            return True
+
+        def fake_run_action(node_name, *_a, **_kw):
+            actions_called.append(node_name)
+            return SimpleNamespace(success=True)
+
+        def fake_run_reco(_node_name, image, _override):
+            if int(image.max()) == 0 and actions_called == []:
+                # First blank frame is start of fight (not settled); subsequent blank frames after hud_on are ended
+                return SimpleNamespace(hit=False, all_results=[], raw_detail={})
+            return SimpleNamespace(
+                hit=False,
+                all_results=[SimpleNamespace(detail={"bottom_texts": ["作战胜利"], "top_texts": []})],
+                raw_detail={"all": [{"detail": {"bottom_texts": ["作战胜利"], "top_texts": []}}]},
+            )
+
+        # Wait: BattleAutoplayLoopAction checks _check_fight_status on frame 1!
+        # Give frame 1 a minimal dark HUD with red top pill (so _check_fight_status=True, hand_ready=False, native_auto=False)
+        dark_hud = np.full((720, 1280, 3), 25, dtype=np.uint8)
+        dark_hud[10:28, 700:760, :] = (40, 40, 210)
+        frames = iter([dark_hud, hud_on])
+        ctx = SimpleNamespace(
+            tasker=SimpleNamespace(stopping=False, controller=None),
+            run_recognition=fake_run_reco,
+            run_action=fake_run_action,
+        )
+        argv = SimpleNamespace(
+            node_name="TestNoPrematureDiscard",
+            custom_action_param={"play_mode": "fast_rush", "prefer_native_auto": True, "skip_sibling_node_lookup": True},
+        )
+        with patch("agent.battle_autoplay_action.safe_screencap", side_effect=lambda _c: next(frames, blank_frame)), patch(
+            "agent.battle_autoplay_action.sleep_with_stop", side_effect=fake_sleep
+        ), patch("agent.battle_autoplay_action.wait_mouse_button_released", return_value=True), patch(
+            "agent.battle_autoplay_action.time.monotonic", side_effect=lambda: now[0]
+        ):
+            self.assertTrue(baa.BattleAutoplayLoopAction().run(ctx, argv))
+        self.assertEqual(actions_called, [])
+
 
 if __name__ == "__main__":
     unittest.main()

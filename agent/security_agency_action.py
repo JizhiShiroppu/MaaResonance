@@ -1042,10 +1042,11 @@ class SecurityAgencySettleArrestAction(CustomAction):
 
         reco = getattr(argv, "reco_detail", None)
         box = getattr(reco, "box", None)
-        if box is not None and len(box) >= 4:
+        btn_pt = (1120, 368)
+        if isinstance(box, (list, tuple)) and len(box) >= 4:
             btn_pt = (int(round(box[0] + box[2] / 2.0)), int(round(box[1] + box[3] / 2.0)))
-        else:
-            btn_pt = (1120, 368)
+        elif box is not None and all(hasattr(box, attr) for attr in ("x", "y", "w", "h")):
+            btn_pt = (int(round(box.x + box.w / 2.0)), int(round(box.y + box.h / 2.0)))
 
         if not _tap_point(context, f"{argv.node_name}TapArrest", btn_pt):
             return False

@@ -349,6 +349,27 @@ class StateRecoveryIdentityGateTest(unittest.TestCase):
             ["ManualTwoCityBusinessAccountIdentityFailedStop", "StateRecoveryStart"],
         )
 
+    def test_state_recovery_includes_battle_settlement_close_node(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        sr = json.loads(
+            (root / "assets/resource/base/pipeline/business/common/state_recovery.json")
+            .read_text(encoding="utf-8")
+        )
+        self.assertIn("StateRecoveryCloseBattleSettlement", sr)
+        expected = sr["StateRecoveryCloseBattleSettlement"]["recognition"]["param"]["expected"]
+        self.assertIn("作战胜利", expected)
+        for node_name in (
+            "StateRecoveryStart",
+            "StateRecoveryPostRestartStart",
+            "StateRecoveryObserveAfterStep001",
+            "StateRecoveryObserveAfterStep002",
+            "StateRecoveryObserveAfterStep003",
+            "StateRecoveryObserveFinal",
+            "StateRecoveryPostRestartObserveAfterStep001",
+            "StateRecoveryPostRestartObserveAfterStep002",
+        ):
+            self.assertIn("StateRecoveryCloseBattleSettlement", sr[node_name]["next"], msg=node_name)
+
 
 if __name__ == "__main__":
     unittest.main()

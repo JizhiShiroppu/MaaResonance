@@ -374,6 +374,8 @@
         "post_delay": 0,
         "timeout": 8000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessRouteAutoPickupAvailable",
             "ManualTwoCityBusinessCloseDailyCheckInForStartupTravelRecover",
             "ManualTwoCityBusinessTrainManageScreenRecovery",
@@ -791,6 +793,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessCloseDrinkResultAfterDrink",
             "ManualTwoCityBusinessCloseRestAreaMenuForCurrentCity",
             "ManualTwoCityBusinessCurrentCityReady",
@@ -1102,6 +1106,8 @@
         },
         "post_delay": 1200,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessSellPageReady",
             "ManualTwoCityBusinessBuyPageReady"
         ],
@@ -1201,6 +1207,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverBuy",
             "ManualTwoCityBusinessCloseDailyCheckInForBuyPageReady",
             "ManualTwoCityBusinessSellPageReady",
             "ManualTwoCityBusinessSkipBuyDueFullCargo",
@@ -2141,7 +2149,11 @@
                 "custom_action": "manual_two_city_business_sell_page_ready"
             }
         },
-        "next": "ManualTwoCityBusinessSellDrinkCheck",
+        "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverSell",
+            "ManualTwoCityBusinessSellDrinkCheck"
+        ],
         "on_error": [
             "ManualTwoCityBusinessCloseDailyCheckInForSellPageReady",
             "ManualTwoCityBusinessRecoverToSellPage"
@@ -2361,6 +2373,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessCloseDrinkResultAfterDrink",
             "ManualTwoCityBusinessReturnCityAfterDrink",
             "ManualTwoCityBusinessReturnCityFromRestAreaAfterDrink",
@@ -2633,6 +2647,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessStopIfFatigueExhausted",
             "ManualTwoCityBusinessCloseStrengthPageForTrade",
             "ManualTwoCityBusinessSellPageReady",
@@ -2691,6 +2707,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessStopIfFatigueExhausted",
             "ManualTwoCityBusinessCloseStrengthPageForTrade",
             "ManualTwoCityBusinessSellPageReady",
@@ -2919,6 +2937,8 @@
         "rate_limit": 800,
         "timeout": 7000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverSell",
             "ManualTwoCityBusinessSellReportReady",
             "ManualTwoCityBusinessSellMarketChangeNotice",
             "ManualTwoCityBusinessSellConfirmPopup"
@@ -2935,6 +2955,8 @@
         "rate_limit": 800,
         "timeout": 10000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverSell",
             "ManualTwoCityBusinessSellReportReady",
             "ManualTwoCityBusinessSellMarketChangeNotice",
             "ManualTwoCityBusinessSellConfirmPopup"
@@ -2995,6 +3017,8 @@
             }
         },
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverCurrentCity",
             "ManualTwoCityBusinessBuyPageReady",
             "ManualTwoCityBusinessCloseSellPageForNextLeg",
             "ManualTwoCityBusinessOpenBuyPage",
@@ -3675,6 +3699,8 @@
         },
         "post_delay": 500,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverDepart",
             "ManualTwoCityBusinessDestinationUnavailable",
             "ManualTwoCityBusinessTapGoDestination",
             "ManualTwoCityBusinessCloseDailyCheckInForTapGoDestination",
@@ -3820,6 +3846,8 @@
         },
         "post_delay": 1200,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartRecoverDepart",
             "ManualTwoCityBusinessTapHighLevelDepartDoNotRemind",
             "ManualTwoCityBusinessTapDepartDoNotRemindWeekly",
             "ManualTwoCityBusinessTapDepartNow",
@@ -4007,6 +4035,8 @@
         "rate_limit": 3000,
         "timeout": 1200000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessRouteAutoPickupAvailable",
             "ManualTwoCityBusinessCloseDailyCheckInForTravelMonitor",
             "ManualTwoCityBusinessTrainManageScreenRecovery",
@@ -4597,6 +4627,8 @@
         "timeout": 30000,
         "rate_limit": 700,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessRouteEventAttack",
             "ManualTwoCityBusinessImpactDrillWindowClosed"
         ],
@@ -4724,6 +4756,8 @@
         "post_delay": 0,
         "rate_limit": 100,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessRouteSpeedProjectileEnabled",
             "ManualTwoCityBusinessTravelPickupProgressCheck",
             "ManualTwoCityBusinessRouteAutoPickupAvailable",
@@ -4885,6 +4919,8 @@
         "rate_limit": 3000,
         "timeout": 180000,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessCloseDailyCheckInForFightMonitor",
             "ManualTwoCityBusinessTrainManageScreenRecovery",
             "ManualTwoCityBusinessFightClearTeamPopupCancel",
@@ -4937,6 +4973,8 @@
         },
         "post_delay": 300,
         "next": [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
             "ManualTwoCityBusinessFightClearTeamPopupCancel",
             "ManualTwoCityBusinessFightStartByOcr",
             "ManualTwoCityBusinessFightStartButton",
@@ -5160,5 +5198,35 @@
         "post_delay": 3000,
         "next": "ManualTwoCityBusinessFightMonitor",
         "on_error": "ManualTwoCityBusinessTravelMonitor"
+    },
+    "ManualTwoCityBusinessAfterRestartTravelCheck": {
+        "recognition": "Custom",
+        "custom_recognition": "network_guard_consume_restart",
+        "action": "DoNothing",
+        "next": "ManualTwoCityBusinessStartupTravelCheck"
+    },
+    "ManualTwoCityBusinessAfterRestartRecoverBuy": {
+        "recognition": "Custom",
+        "custom_recognition": "network_guard_consume_restart",
+        "action": "DoNothing",
+        "next": "ManualTwoCityBusinessRecoverToBuyPage"
+    },
+    "ManualTwoCityBusinessAfterRestartRecoverSell": {
+        "recognition": "Custom",
+        "custom_recognition": "network_guard_consume_restart",
+        "action": "DoNothing",
+        "next": "ManualTwoCityBusinessRecoverToSellPage"
+    },
+    "ManualTwoCityBusinessAfterRestartRecoverCurrentCity": {
+        "recognition": "Custom",
+        "custom_recognition": "network_guard_consume_restart",
+        "action": "DoNothing",
+        "next": "ManualTwoCityBusinessRecoverToCurrentCity"
+    },
+    "ManualTwoCityBusinessAfterRestartRecoverDepart": {
+        "recognition": "Custom",
+        "custom_recognition": "network_guard_consume_restart",
+        "action": "DoNothing",
+        "next": "ManualTwoCityBusinessOpenRouteMap"
     }
 }

@@ -540,7 +540,11 @@ class TradeRuntimeFixTest(unittest.TestCase):
         self.assertEqual(continue_node["pre_delay"], 0)
         self.assertEqual(continue_node["post_delay"], 0)
         self.assertEqual(continue_node["rate_limit"], 100)
-        self.assertEqual(continue_node["next"], [
+        guard_prefix = [
+            "[JumpBack]CommonNetworkPoorGuard",
+            "ManualTwoCityBusinessAfterRestartTravelCheck",
+        ]
+        self.assertEqual(continue_node["next"], guard_prefix + [
             "ManualTwoCityBusinessRouteSpeedProjectileEnabled",
             "ManualTwoCityBusinessTravelPickupProgressCheck",
             "ManualTwoCityBusinessRouteAutoPickupAvailable",
@@ -558,13 +562,15 @@ class TradeRuntimeFixTest(unittest.TestCase):
         self.assertEqual(progress_node["on_error"], "ManualTwoCityBusinessTravelPickupContinue")
         self.assertNotIn("ManualTwoCityBusinessRouteAutoPickupUsed", pipeline)
         startup_next = pipeline["ManualTwoCityBusinessStartupTravelRecover"]["next"]
-        self.assertEqual(startup_next[0], "ManualTwoCityBusinessRouteAutoPickupAvailable")
+        self.assertEqual(startup_next[:2], guard_prefix)
+        self.assertEqual(startup_next[2], "ManualTwoCityBusinessRouteAutoPickupAvailable")
         self.assertLess(
             startup_next.index("ManualTwoCityBusinessRouteAutoPickupAvailable"),
             startup_next.index("ManualTwoCityBusinessRouteSpeedProjectileEnabled"),
         )
         monitor_next = pipeline["ManualTwoCityBusinessTravelMonitor"]["next"]
-        self.assertEqual(monitor_next[0], "ManualTwoCityBusinessRouteAutoPickupAvailable")
+        self.assertEqual(monitor_next[:2], guard_prefix)
+        self.assertEqual(monitor_next[2], "ManualTwoCityBusinessRouteAutoPickupAvailable")
         self.assertLess(
             monitor_next.index("ManualTwoCityBusinessRouteAutoPickupAvailable"),
             monitor_next.index("ManualTwoCityBusinessRouteSpeedProjectileEnabled"),
@@ -618,7 +624,10 @@ class TradeRuntimeFixTest(unittest.TestCase):
             self.assertLess(candidates.index(fight), candidates.index(wait))
             self.assertLess(candidates.index(wait), candidates.index("ManualTwoCityBusinessRouteEventPanelReady"))
         self.assertEqual(pipeline[wait]["action"], "DoNothing")
-        self.assertEqual(pipeline[wait]["next"], [fight, closed])
+        self.assertEqual(
+            pipeline[wait]["next"],
+            ["[JumpBack]CommonNetworkPoorGuard", "ManualTwoCityBusinessAfterRestartTravelCheck", fight, closed],
+        )
         self.assertEqual(pipeline[wait]["timeout"], 30000)
         self.assertEqual(pipeline[wait]["on_error"], timeout)
         self.assertEqual(pipeline[closed]["recognition"], pipeline[wait]["recognition"])

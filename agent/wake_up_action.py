@@ -20,6 +20,7 @@ from maa_resonance.logic.wake_up import (
     choose_wake_up_action,
     is_game_screen_entries,
     is_loading_screen,
+    is_travel_screen_entries,
 )
 
 WAKEUP_ATTACH_NODES: tuple[str, ...] = (
@@ -60,6 +61,7 @@ def run_wake_up_to_lobby(
     auto_launch_adb: bool = True,
     auto_confirm_small_update: bool = True,
     allow_blind_dismiss: bool = True,
+    allow_travel_ready: bool = False,
     max_download_mb: float = 200.0,
     max_steps: int = 36,
 ) -> bool:
@@ -81,9 +83,13 @@ def run_wake_up_to_lobby(
         print("[WakeUp] 当前已在列车大厅，直接进入后续日常。", flush=True)
         return True
 
-    if _is_adb_controller(context) and auto_launch_adb:
+    need_adb_launch_check = _is_adb_controller(context) and auto_launch_adb
+    if allow_travel_ready or need_adb_launch_check:
         full_entries = ocr_roi(context, img, f"{prefix}InitFull", [0, 0, 1280, 720])
-        if not is_game_screen_entries(full_entries):
+        if allow_travel_ready and is_travel_screen_entries(full_entries):
+            print("[WakeUp] 当前已处于行车途中画面，交回任务继续执行。", flush=True)
+            return True
+        if need_adb_launch_check and not is_game_screen_entries(full_entries):
             print("[WakeUp] 检测到 ADB 未处于游戏画面，尝试拉起《雷索纳斯》...", flush=True)
             context.run_action("WakeUpAdbStartApp", [0, 0, 1280, 720])
             if not sleep_with_stop(context, 6.0):
@@ -128,6 +134,9 @@ def run_wake_up_to_lobby(
             continue
 
         full_entries = ocr_roi(context, img, f"{prefix}Full{step}", [0, 0, 1280, 720])
+        if allow_travel_ready and is_travel_screen_entries(full_entries):
+            print("[WakeUp] 已恢复至行车途中画面，交回任务继续执行。", flush=True)
+            return True
         has_top_back = is_top_back_button_visible(img)
         has_top_home = (
             has_top_back

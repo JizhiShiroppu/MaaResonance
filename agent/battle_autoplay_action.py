@@ -56,6 +56,8 @@ def _parse_action_param(argv: CustomAction.RunArg) -> dict[str, Any]:
 
 def _resolve_action_params(context: Context, argv: CustomAction.RunArg) -> dict[str, Any]:
     merged = dict(_parse_action_param(argv))
+    if bool(merged.get("skip_sibling_node_lookup", False)):
+        return merged
     node_name = str(getattr(argv, "node_name", "") or "").strip()
     get_node_data = getattr(context, "get_node_data", None)
     if not node_name or not callable(get_node_data):
@@ -326,6 +328,9 @@ class BattleAutoplayLoopAction(CustomAction):
                             )
                     else:
                         native_auto_off_streak = 0
+                        if not sleep_with_stop(context, NATIVE_AUTO_OFF_CONFIRM_INTERVAL):
+                            return False
+                        continue
                 else:
                     # Explicitly requested manual/custom autoplay: turn off native auto if active (e.g. training).
                     if is_native_auto_enabled(image):
