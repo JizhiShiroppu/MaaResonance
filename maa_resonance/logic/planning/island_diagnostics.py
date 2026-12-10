@@ -87,7 +87,7 @@ class IslandRuntimeConfig:
     max_friend_clean_count: int = 3
     max_friend_visits: int = 6
     max_friend_help_fights: int = 3
-    auto_open_report: bool = True
+    auto_open_report: bool = False
     diag_export_mode: str = "bundle"
 
     def is_enabled(self, module_key: str) -> bool:
@@ -148,7 +148,7 @@ def resolve_island_runtime_config(params: Mapping[str, Any] | None) -> IslandRun
     max_friend_clean_count = min(5, max(0, _safe_int(raw.get("max_friend_clean_count"), 3, minimum=0)))
     max_friend_visits = min(20, max(max_friend_clean_count, _safe_int(raw.get("max_friend_visits"), 6, minimum=1)))
     max_friend_help_fights = min(5, max(0, _safe_int(raw.get("max_friend_help_fights"), 3, minimum=0)))
-    auto_open_report = _safe_bool(raw.get("auto_open_report"), True)
+    auto_open_report = _safe_bool(raw.get("auto_open_report"), False)
 
     raw_diag = str(raw.get("diag_export_mode") or "bundle").strip().lower()
     diag_export_mode = raw_diag if raw_diag in VALID_DIAG_EXPORT_MODES else "bundle"

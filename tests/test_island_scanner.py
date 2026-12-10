@@ -1,9 +1,12 @@
+import json
+from pathlib import Path
 import unittest
 
 import numpy as np
 
 from maa_resonance.logic.planning import (
     ISLAND_LOOT_LOCKER_CLAIM_FALLBACK,
+    resolve_island_runtime_config,
     choose_best_island_invest_card,
     detect_island_monster_tap_points,
     evaluate_island_expand_safe,
@@ -1430,6 +1433,51 @@ class IslandStage2PolishAndStage3ATests(unittest.TestCase):
         claim_taps = [n for n, _ in taps_b if "Claim" in n]
         self.assertEqual(len(claim_taps), 2)
         self.assertTrue(any(ev["event"] == "loot_locker_retry_limit" for ev in diag_b.events))
+
+    def test_island_task_manifest_scope_caps_and_auto_open_default(self):
+        root = Path(__file__).resolve().parents[1]
+        task_cfg = json.loads((root / "assets/resource/tasks/IslandPlanScan.json").read_text(encoding="utf-8"))
+        pipe_cfg = json.loads((root / "assets/resource/base/pipeline/daily/island_plan.json").read_text(encoding="utf-8"))
+        iface_cfg = json.loads((root / "assets/interface.json").read_text(encoding="utf-8"))
+
+        task = task_cfg["task"][0]
+        self.assertEqual(task["label"], "海岛（蜃息岛）自动（实验性）")
+        self.assertEqual(task["group"], ["daily", "management"])
+        self.assertEqual(
+            task["option"],
+            ["IslandPlanExecMode", "IslandPlanReserveCoins", "IslandPlanAdvancedSettings"],
+        )
+
+        opts = task_cfg["option"]
+        exec_yes = {c["name"]: c for c in opts["IslandPlanExecMode"]["cases"]}["ExecuteSafeAuto"]
+        self.assertEqual(exec_yes["option"], ["IslandPlanAutoScope"])
+
+        scope_cases = {c["name"]: c for c in opts["IslandPlanAutoScope"]["cases"]}
+        self.assertEqual(scope_cases["DailyFast"]["option"], ["IslandPlanFriendCleanCap"])
+        self.assertEqual(
+            scope_cases["FullSafe"]["option"],
+            ["IslandPlanOwnMonsterCap", "IslandPlanFriendCleanCap", "IslandPlanFriendHelpCap"],
+        )
+        self.assertEqual(scope_cases["OwnIslandOnly"]["option"], ["IslandPlanOwnMonsterCap"])
+        self.assertEqual(
+            scope_cases["Custom"]["option"],
+            [
+                "IslandPlanEnabledModules",
+                "IslandPlanOwnMonsterCap",
+                "IslandPlanFriendCleanCap",
+                "IslandPlanFriendHelpCap",
+            ],
+        )
+
+        self.assertEqual(opts["IslandPlanAdvancedSettings"]["default_case"], "No")
+        adv_yes = {c["name"]: c for c in opts["IslandPlanAdvancedSettings"]["cases"]}["Yes"]
+        self.assertEqual(adv_yes["option"], ["IslandPlanAutoOpenReport", "IslandPlanDebugExport"])
+        self.assertEqual(opts["IslandPlanAutoOpenReport"]["default_case"], "No")
+        self.assertFalse(pipe_cfg["IslandPlanOptAutoOpenReport"]["attach"]["auto_open_report"])
+        self.assertFalse(resolve_island_runtime_config({}).auto_open_report)
+
+        preset_map = {p["name"]: p for p in iface_cfg["preset"]}
+        self.assertEqual(preset_map["island-plan-scan"]["label"], "海岛（蜃息岛）自动（实验性）")
 
 
 if __name__ == "__main__":

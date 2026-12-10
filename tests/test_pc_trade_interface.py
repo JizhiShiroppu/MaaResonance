@@ -113,8 +113,8 @@ class PcTradeInterfaceTest(unittest.TestCase):
         island_daily = next(t for t in all_in_one["task"] if t["name"] == "IslandPlanScan")
         self.assertEqual(island_daily["option"]["IslandPlanExecMode"], "ExecuteSafeAuto")
         self.assertEqual(island_daily["option"]["IslandPlanAutoScope"], "DailyFast")
-        self.assertEqual(island_daily["option"]["IslandPlanAutoOpenReport"], "No")
-        self.assertEqual(island_daily["option"]["IslandPlanDebugExport"], "LogAndBundle")
+        self.assertNotIn("IslandPlanAutoOpenReport", island_daily["option"])
+        self.assertNotIn("IslandPlanDebugExport", island_daily["option"])
 
     def test_android_lifecycle_actions_are_overridden_only_on_pc(self):
         interface = read_json(ASSETS / "interface.json")
