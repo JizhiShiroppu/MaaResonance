@@ -65,16 +65,20 @@ AUTO_SHOP_ATTACH_NODES: tuple[str, ...] = (
     "AutoShopOptBlackMoonHqEnabled",
     "AutoShopOptHqGoldItems",
     "AutoShopOptHqGoldConfig",
+    "AutoShopOptHqGoldExtra",
     "AutoShopOptHqTicketEnabled",
     "AutoShopOptHqTicketItems",
     "AutoShopOptHqTicketConfig",
+    "AutoShopOptHqTicketExtra",
     "AutoShopOptFumingEnabled",
     "AutoShopOptFumingItems",
     "AutoShopOptFumingConfig",
+    "AutoShopOptFumingExtra",
     "AutoShopOptFumingAllowGoldMedal",
     "AutoShopOptChamberEnabled",
     "AutoShopOptChamberItems",
     "AutoShopOptChamberConfig",
+    "AutoShopOptChamberExtra",
 )
 
 

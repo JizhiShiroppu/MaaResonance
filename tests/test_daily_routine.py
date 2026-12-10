@@ -367,51 +367,47 @@ class DailyRoutineLogicTest(unittest.TestCase):
         img_b[495:545, 96:250] = (200, 180, 160)
         self.assertTrue(images_differ_in_roi(img_a, img_b, PASS_TITLE_ROI))
 
-    def test_daily_routine_pipeline_task_interface_and_sync_integrity(self) -> None:
-        pipe_path = ROOT / "assets/resource/base/pipeline/daily/daily_routine.json"
-        task_path = ROOT / "assets/resource/tasks/DailyRoutine.json"
+    def test_daily_prep_and_claim_pipeline_task_interface_integrity(self) -> None:
         iface_path = ROOT / "assets/interface.json"
         sync_path = ROOT / "tools/sync_to_packaged.py"
-
-        pipeline = json.loads(pipe_path.read_text(encoding="utf-8"))
-        task_cfg = json.loads(task_path.read_text(encoding="utf-8"))
         iface_cfg = json.loads(iface_path.read_text(encoding="utf-8"))
 
-        missing_refs: list[tuple[str, str]] = []
-        for node_name, node_def in pipeline.items():
-            for field in ("next", "on_error"):
-                refs = node_def.get(field) or []
-                for ref in refs:
-                    if ref not in pipeline:
-                        missing_refs.append((node_name, ref))
-        self.assertEqual(missing_refs, [])
+        for pipe_rel, task_rel, expected_name in (
+            ("assets/resource/base/pipeline/daily/daily_prep.json", "assets/resource/tasks/DailyPrep.json", "DailyPrep"),
+            ("assets/resource/base/pipeline/daily/daily_claim.json", "assets/resource/tasks/DailyClaim.json", "DailyClaim"),
+        ):
+            pipeline = json.loads((ROOT / pipe_rel).read_text(encoding="utf-8"))
+            task_cfg = json.loads((ROOT / task_rel).read_text(encoding="utf-8"))
+            missing_refs: list[tuple[str, str]] = []
+            for node_name, node_def in pipeline.items():
+                for field in ("next", "on_error"):
+                    for ref in node_def.get(field) or []:
+                        if ref not in pipeline:
+                            missing_refs.append((node_name, ref))
+            self.assertEqual(missing_refs, [], msg=pipe_rel)
 
-        task_entry = task_cfg["task"][0]
-        self.assertEqual(task_entry["name"], "DailyRoutine")
-        self.assertIn(task_entry["entry"], pipeline)
-        self.assertIn("DailyBattlePassEnabled", task_entry["option"])
-        start_next = pipeline["DailyRoutineStart"]["next"]
-        self.assertLess(
-            start_next.index("DailyRoutineActivityStep"),
-            start_next.index("DailyRoutineBattlePassStep"),
-        )
-        self.assertLess(
-            start_next.index("DailyRoutineBattlePassStep"),
-            start_next.index("DailyRoutineComplete"),
-        )
-        for opt_name in task_entry["option"]:
-            self.assertIn(opt_name, task_cfg["option"])
+            task_entry = task_cfg["task"][0]
+            self.assertEqual(task_entry["name"], expected_name)
+            self.assertIn(task_entry["entry"], pipeline)
+            for opt_name in task_entry["option"]:
+                self.assertIn(opt_name, task_cfg["option"])
+            for opt_name, opt_def in task_cfg["option"].items():
+                for case in opt_def.get("cases", []):
+                    for target_node in (case.get("pipeline_override") or {}):
+                        self.assertIn(target_node, pipeline, msg=f"{opt_name}.{case['name']} -> {target_node}")
 
-        for opt_name, opt_def in task_cfg["option"].items():
-            for case in opt_def.get("cases", []):
-                for target_node in (case.get("pipeline_override") or {}):
-                    self.assertIn(target_node, pipeline, msg=f"{opt_name}.{case['name']} -> {target_node}")
-
-        self.assertIn("resource/tasks/DailyRoutine.json", iface_cfg["import"])
+        self.assertIn("resource/tasks/DailyPrep.json", iface_cfg["import"])
+        self.assertIn("resource/tasks/DailyClaim.json", iface_cfg["import"])
+        self.assertNotIn("resource/tasks/DailyRoutine.json", iface_cfg["import"])
+        self.assertNotIn("resource/tasks/EventStoryDaily.json", iface_cfg["import"])
+        self.assertNotIn("resource/tasks/SyncCardTemplates.json", iface_cfg["import"])
         group_names = {g["name"] for g in iface_cfg["group"]}
         self.assertIn("daily", group_names)
+        self.assertNotIn("mainline", group_names)
+        self.assertNotIn("assist", group_names)
         preset_names = {p["name"] for p in iface_cfg["preset"]}
-        self.assertIn("daily-routine", preset_names)
+        self.assertIn("daily-all-in-one", preset_names)
+        self.assertNotIn("daily-routine", preset_names)
 
         sync_text = sync_path.read_text(encoding="utf-8")
         self.assertIn('"daily"', sync_text)
@@ -421,8 +417,13 @@ class DailyRoutineLogicTest(unittest.TestCase):
                 self.skipTest("maafw is not installed in current interpreter")
             res = Resource()
             self.assertTrue(res.post_bundle(ROOT / "assets" / "resource" / "base").wait().succeeded)
-            for node_name in pipeline:
-                self.assertIsNotNone(res.get_node_data(node_name), msg=f"Missing node in Resource: {node_name}")
+            for pipe_rel in (
+                "assets/resource/base/pipeline/daily/daily_prep.json",
+                "assets/resource/base/pipeline/daily/daily_claim.json",
+            ):
+                pipeline = json.loads((ROOT / pipe_rel).read_text(encoding="utf-8"))
+                for node_name in pipeline:
+                    self.assertIsNotNone(res.get_node_data(node_name), msg=f"Missing node in Resource: {node_name}")
 
     def test_live_pc_log_regressions(self) -> None:
         # 1. Dropped leading '一' -> '键领取' in Battle Pass & Mail claim-all ROI.

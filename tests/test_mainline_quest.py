@@ -126,9 +126,7 @@ class MainlineQuestLogicTest(unittest.TestCase):
             [
                 "MainlineUseClarityMedicine",
                 "MainlineStoryChoice",
-                "MainlineFormationMode",
-                "MainlinePreferNativeAuto",
-                "MainlineLeaderSkill",
+                "MainlineBattleAdvanced",
             ],
         )
         self.assertEqual(
@@ -137,6 +135,7 @@ class MainlineQuestLogicTest(unittest.TestCase):
                 "MainlineUseClarityMedicine",
                 "MainlineClarityLimits",
                 "MainlineStoryChoice",
+                "MainlineBattleAdvanced",
                 "MainlineFormationMode",
                 "MainlineFormationRoles",
                 "MainlinePreferNativeAuto",

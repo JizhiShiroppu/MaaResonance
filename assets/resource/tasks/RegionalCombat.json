@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "RegionalCombat",
-            "label": "区域作战中心自动作战",
+            "label": "区域作战中心自动推关",
             "entry": "RegionalCombatLoop",
-            "description": "自动从列车大厅经「作战终端 -> 区域作战中心」进入（也可直接停在区域作战中心界面），默认优先清理关卡数少的短站点并逐城自动推进尚未首通的「威胁等级」新关卡；可按敌方等级上限避让高难关、限制推关次数或启用限次吃体力药。",
+            "description": "自动从大厅进入区域作战中心，逐城推进尚未首通的关卡，默认先清关卡数少的短站点；遇澄明度不足或战败自动停止。",
             "group": [
                 "combat"
             ],
@@ -23,10 +23,7 @@
                 "RegionalCombatMaxEnemyLevel",
                 "RegionalCombatMaxRuns",
                 "RegionalCombatUseClarityMedicine",
-                "RegionalCombatFormationMode",
-                "RegionalCombatBattlePlayMode",
-                "RegionalCombatPreferNativeAuto",
-                "RegionalCombatLeaderSkill"
+                "RegionalCombatBattleAdvanced"
             ]
         }
     ],
@@ -290,8 +287,8 @@
         },
         "RegionalCombatUseClarityMedicine": {
             "type": "switch",
-            "label": "使用体力药/桦石",
-            "description": "开启后才会显示下方使用次数；关闭时遇到澄明度不足将自动点击取消并结束任务。",
+            "label": "澄明度不足时使用体力药/桦石",
+            "description": "开启后才可设置使用次数；关闭时遇到澄明度不足会自动取消并结束任务。",
             "default_case": "No",
             "cases": [
                 {
@@ -378,6 +375,25 @@
                 }
             }
         },
+        "RegionalCombatBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗与编队（高级）",
+            "description": "默认保持当前阵容并优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "RegionalCombatFormationMode",
+                        "RegionalCombatPreferNativeAuto",
+                        "RegionalCombatLeaderSkill"
+                    ]
+                }
+            ]
+        },
         "RegionalCombatFormationMode": {
             "type": "select",
             "label": "编队自动选人",
@@ -460,43 +476,10 @@
                 }
             }
         },
-        "RegionalCombatBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "description": "当关卡原生自动未开启或不可用时接管手牌。",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "RegionalCombatBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "RegionalCombatMinCost"
-                    ],
-                    "pipeline_override": {
-                        "RegionalCombatBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "RegionalCombatPreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
-            "description": "开启后，支持原生自动的关卡将自动开启游戏原生自动并等待结束；关闭则改由手牌识别出牌。",
+            "label": "优先使用游戏自带自动战斗",
+            "description": "开启后，支持自带自动的关卡将自动开启游戏自动并等待结束；关闭则改由手牌出牌。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -543,46 +526,6 @@
                         "RegionalCombatBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "RegionalCombatMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出（有牌即出）",
-                    "pipeline_override": {
-                        "RegionalCombatBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "RegionalCombatBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出（蓄费）",
-                    "pipeline_override": {
-                        "RegionalCombatBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

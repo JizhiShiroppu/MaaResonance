@@ -37,8 +37,8 @@
         },
         {
             "name": "Win32BackgroundWindowPos",
-            "label": "PC 客户端（后台-移窗不抢鼠标）",
-            "description": "不移动物理鼠标，点击或滑动时会短暂平移后台游戏窗口对齐光标（游戏窗口可被遮挡但不可最小化）。",
+            "label": "PC 客户端（后台 · 不抢鼠标）",
+            "description": "不会抢占鼠标，操作时会短暂移动后台游戏窗口（窗口可被遮挡，但不能最小化）。",
             "type": "Win32",
             "display_short_side": 720,
             "win32": {
@@ -54,8 +54,8 @@
         },
         {
             "name": "Win32BackgroundCursorPos",
-            "label": "PC 客户端（后台-移光标）",
-            "description": "游戏窗口保持原位不动，点击或滑动瞬间短暂借用并复位物理鼠标（游戏窗口可被遮挡但不可最小化）。",
+            "label": "PC 客户端（后台 · 窗口不动）",
+            "description": "游戏窗口位置不变，点击瞬间会短暂借用并复位鼠标（窗口可被遮挡，但不能最小化）。",
             "type": "Win32",
             "display_short_side": 720,
             "win32": {
@@ -107,20 +107,12 @@
             "label": "战斗"
         },
         {
-            "name": "assist",
-            "label": "辅助守护"
-        },
-        {
-            "name": "mainline",
-            "label": "主线"
-        },
-        {
             "name": "daily",
             "label": "日常"
         },
         {
             "name": "experimental",
-            "label": "实验与原子工具"
+            "label": "辅助与实验"
         },
         {
             "name": "system",
@@ -134,8 +126,8 @@
     "option": {
         "NetworkReconnectGuard": {
             "type": "switch",
-            "label": "断线弹窗自动重连守卫（全局）",
-            "description": "默认开启。在截图巡检与各任务主循环中自动识别「当前网络不佳，请尝试重新连接」弹窗并点击确认重试；短期内达上限后，安卓模拟器暂停任务并大退重启至大厅续跑，PC 端不杀进程仅弹窗提醒并停止当前任务。",
+            "label": "断线弹窗自动重连（全局）",
+            "description": "遇到「当前网络不佳」弹窗时自动点击重连。若短时间内反复断线，安卓模拟器会自动重启游戏并继续任务，PC 端会弹窗提醒并停止当前任务（不会强制关闭游戏）。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -173,13 +165,13 @@
         },
         "NetworkReconnectRetryLimit": {
             "type": "select",
-            "label": "120 秒内弹窗重试上限",
-            "description": "在 120 秒滑动窗口内连续/累计检测到网络不佳弹窗的确认重试次数，达到上限即触发大退重启（ADB）或停机提醒（PC）。",
+            "label": "2 分钟内最大重连次数",
+            "description": "2 分钟内反复弹出网络不佳提示达到上限后，安卓模拟器触发重启，PC 端弹窗提醒并停机。",
             "default_case": "retry_10",
             "cases": [
                 {
                     "name": "retry_5",
-                    "label": "短期内 5 次",
+                    "label": "5 次",
                     "pipeline_override": {
                         "CommonNetworkGuardOptRetryLimit": {
                             "attach": {
@@ -191,7 +183,7 @@
                 },
                 {
                     "name": "retry_10",
-                    "label": "短期内 10 次（推荐）",
+                    "label": "10 次（推荐）",
                     "pipeline_override": {
                         "CommonNetworkGuardOptRetryLimit": {
                             "attach": {
@@ -203,7 +195,7 @@
                 },
                 {
                     "name": "retry_15",
-                    "label": "短期内 15 次",
+                    "label": "15 次",
                     "pipeline_override": {
                         "CommonNetworkGuardOptRetryLimit": {
                             "attach": {
@@ -217,8 +209,8 @@
         },
         "NetworkReconnectAdbAutoRestart": {
             "type": "switch",
-            "label": "ADB 满重试后大退重启至大厅续跑",
-            "description": "仅对安卓模拟器生效：重试达上限时暂停当前任务，强制关闭并重启《雷索纳斯》，自动通过登录弹窗回到列车大厅后再恢复执行。",
+            "label": "模拟器重连失败后自动重启游戏",
+            "description": "仅安卓模拟器生效：达到重试上限后重启游戏并自动回到大厅继续执行。",
             "controller": [
                 "ADB"
             ],
@@ -248,8 +240,8 @@
         },
         "NetworkReconnectPcAlert": {
             "type": "switch",
-            "label": "PC 满重试后弹窗提醒并停机",
-            "description": "仅对 PC 客户端生效：不主动结束游戏进程，重试达上限后弹出置顶提醒对话框并停止当前任务。",
+            "label": "PC 端重连失败后弹窗提醒",
+            "description": "仅 PC 客户端生效：达到重试上限后弹窗提醒并停止当前任务，不会强制关闭游戏。",
             "controller": [
                 "Win32",
                 "Win32BackgroundWindowPos",
@@ -284,7 +276,7 @@
         {
             "name": "daily-all-in-one",
             "label": "一键自动日常",
-            "description": "拆分为独立可勾选、可调顺序的完整日常流程：开始唤醒 -> 前置收菜与限时自动签到 -> 自动商店采购 -> 共斗众志攻坚 -> 铁安局每日悬赏 -> 限时活动刷关清澄明度 -> [可选]虚演刻录 / 整顿中心（监狱） / 海岛 / 自动跑商 -> 每日活跃与通行证收尾领奖。",
+            "description": "完整日常队列，可自由勾选和调整顺序：启动进大厅 → 前置收菜与签到 → 自动商店 → 众志攻坚 → 铁安局悬赏 → 活动刷关 →（可选）虚演刻录 / 整顿中心 / 海岛 / 自动跑商 → 活跃与通行证领奖。",
             "task": [
                 {
                     "name": "WakeUp",
@@ -374,20 +366,9 @@
             ]
         },
         {
-            "name": "daily-routine",
-            "label": "自动日常（轻量整合）",
-            "description": "兼容整合入口：自动执行邮箱一键领取、派遣委托收菜与再次委托、好友名片支援金币、限时活动自动签到、营收排行榜全部玩家点赞 3 次、导航手册「每日活跃」点数与 100~600 宝箱领取，以及环游手册（通行证）每日/每周任务与等级奖励领取。",
-            "task": [
-                {
-                    "name": "DailyRoutine",
-                    "enabled": true
-                }
-            ]
-        },
-        {
             "name": "security-agency-bounty",
             "label": "铁安局每日悬赏",
-            "description": "每日自动扫描 8 座城市悬赏任务，默认仅刷带「赴命奖章 + 自观测胶卷」的强敌悬赏（5★→4★→3★ 优先级），遇「可逮捕囚犯」结算自动逮捕（无逮捕令跳过），完成后返回大厅。",
+            "description": "每天自动扫一遍 8 座城市的悬赏任务，默认优先打掉落「赴命奖章 + 自观测胶卷」的强敌悬赏，战后自动逮捕囚犯，打完返回大厅。",
             "task": [
                 {
                     "name": "SecurityAgency",
@@ -403,7 +384,7 @@
         {
             "name": "security-agency-remote",
             "label": "铁安局驱逐 · 远程清 100%（开荒）",
-            "description": "新号开荒用：从列车大厅进入「作战终端 -> 铁安局」，自动切换未满 100% 的驱逐关卡与左侧城市（含列表滚动与跳过未解锁城市），直至全部城市驱逐进度 100%。",
+            "description": "开荒用：从大厅进入铁安局，自动按城市逐一推进未满 100% 的驱逐关卡，自动跳过未解锁城市。",
             "task": [
                 {
                     "name": "SecurityAgency",
@@ -418,7 +399,7 @@
         {
             "name": "security-agency",
             "label": "铁安局驱逐 · 本地刷声望（开荒）",
-            "description": "新号开荒用：停在单座城市的本地铁安局界面循环刷驱逐，当前关卡满 100% 后自动切下方关卡，默认达到左下角城市声望 1 级后停止（解锁远程刷取）。",
+            "description": "开荒用：在当前城市的本地铁安局循环刷驱逐，默认刷到城市声望 1 级（解锁远程铁安局）后停止。",
             "task": [
                 {
                     "name": "SecurityAgency",
@@ -434,7 +415,7 @@
         {
             "name": "regional-combat",
             "label": "区域作战中心自动推关",
-            "description": "从列车大厅进入「作战终端 -> 区域作战中心」，默认优先清理关卡数少的短站点并逐城自动推进未满 100% 且可首通的新关卡，支持敌方等级上限避让与体力耗尽安全结束。",
+            "description": "从大厅进入区域作战中心，默认先清关卡数少的短站点，逐城自动推进未首通关卡，体力不足或战败自动停止。",
             "task": [
                 {
                     "name": "RegionalCombat",
@@ -448,7 +429,7 @@
         {
             "name": "calculation-recording",
             "label": "虚演刻录自动推关",
-            "description": "从列车大厅进入「活动中心 -> 常规活动 -> 虚演刻录 -> 左侧前往虚演空间」，默认扫描全部已解锁 Boss 并优先挑战敌方等级最低的目标；若未达成 S 级评级则自动跳过，支持敌方等级上限避让与门票耗尽安全结束。",
+            "description": "从大厅进入虚演刻录（左侧「虚演空间」，不含右侧深度演算），默认从低等级开始自动推关，未达 S 级自动跳过，门票用完自动停止。",
             "task": [
                 {
                     "name": "CalculationRecording",
@@ -461,8 +442,8 @@
         },
         {
             "name": "mainline-advance",
-            "label": "主线自动推进",
-            "description": "自动寻路并推进主线任务：识别城内主线标记点击左下角头像、在大厅进城或启程、在大地图点击导航至主线任务车站，并串联剧情跳过、编队、主线战斗与战后结算。",
+            "label": "主线自动推进（实验性 · 仅模拟器）",
+            "description": "实验性功能，仅支持安卓模拟器：自动追踪主线任务并串联剧情跳过、战斗与结算；禁自动关卡用自动出牌兜底，战败自动停止。",
             "task": [
                 {
                     "name": "MainlineAdvance",
@@ -472,8 +453,8 @@
         },
         {
             "name": "assist-monitor",
-            "label": "主线/手动测试守护",
-            "description": "长期循环检查，按开关自动跳过剧情、编队选人与接管战斗，不耦合启动与跑商流程。",
+            "label": "半自动辅助守护",
+            "description": "手动游玩时的后台小助手：持续识别当前画面，按开启的开关自动跳过剧情、补齐编队、接管战斗与跳过结算，不干扰正常手动操作。",
             "task": [
                 {
                     "name": "AssistMonitor",
@@ -614,7 +595,7 @@
         {
             "name": "pc-auto-business",
             "label": "PC 自动跑商（试用）",
-            "description": "从已打开的国服 PC 客户端执行自动双城跑商（自动规划最优双城路线并跑到疲劳耗尽；智能读取账号配置，关闭高速连点拾取）。",
+            "description": "在已打开的国服 PC 客户端上自动规划双城路线并跑到疲劳耗尽（自动识别账号资料，默认关闭行车拾取）。",
             "task": [
                 {
                     "name": "AutoTwoCityBusiness",
@@ -648,9 +629,7 @@
         "resource/tasks/AutoShop.json",
         "resource/tasks/CoopAssault.json",
         "resource/tasks/EventStageFarm.json",
-        "resource/tasks/EventStoryDaily.json",
         "resource/tasks/DailyClaim.json",
-        "resource/tasks/DailyRoutine.json",
         "resource/tasks/PrisonPlanScan.json",
         "resource/tasks/IslandPlanScan.json",
         "resource/tasks/ManualTwoCityBusiness.json",
@@ -663,7 +642,6 @@
         "resource/tasks/StorySkip.json",
         "resource/tasks/AutoTeamFormation.json",
         "resource/tasks/AutoBattle.json",
-        "resource/tasks/SyncCardTemplates.json",
         "resource/tasks/LaunchGame.json"
     ]
 }

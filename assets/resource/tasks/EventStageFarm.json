@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "EventStageFarm",
-            "label": "限时活动刷关（清澄明度）",
+            "label": "活动 / 关卡刷澄明度",
             "entry": "EventStageFarmStart",
-            "description": "自动进入活动关卡（当前默认「箱庭内外 -> 破坏箱庭 -> 调查报告7」，也支持停在任意关卡详情页直接开刷），支持优先开启关卡原生自动连战、按次数/清完体力刷取及限次吃澄明度药剂。",
+            "description": "消耗澄明度（体力）自动刷取活动关卡或当前打开的关卡详情页，支持游戏自带自动连战、按次数刷取及限次使用体力药。",
             "group": [
                 "daily"
             ],
@@ -22,17 +22,15 @@
                 "EventStageRunMode",
                 "EventStageUseNativeAutoRepeat",
                 "EventStageUseClarityMedicine",
-                "EventStageFormationMode",
-                "EventStageBattlePlayMode",
-                "EventStagePreferNativeAuto",
-                "EventStageLeaderSkill"
+                "EventStageBattleAdvanced"
             ]
         }
     ],
     "option": {
         "EventStageTarget": {
             "type": "select",
-            "label": "活动刷关入口",
+            "label": "刷取入口",
+            "description": "默认活动入口会随版本活动轮换；若想刷其他常驻或活动关卡，也可先手动打开关卡详情页再选第二项。",
             "default_case": "MiniscapeBreak",
             "cases": [
                 {
@@ -137,8 +135,8 @@
         },
         "EventStageUseNativeAutoRepeat": {
             "type": "switch",
-            "label": "优先开启关卡原生「自动战斗」连战",
-            "description": "清完体力模式下开启后，自动拨开详情页「自动战斗」实现 2 秒极速连战；指定次数模式会自动改走单次精准计数。",
+            "label": "优先使用关卡自动连战",
+            "description": "清完澄明度模式下开启后，会自动打开详情页「自动战斗」进行连战；指定次数模式会自动改用单次精准计数。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -166,7 +164,7 @@
         "EventStageUseClarityMedicine": {
             "type": "switch",
             "label": "澄明度不足时使用体力药/桦石",
-            "description": "关闭则体力不足自动取消并返回大厅，不影响后续日常队列；开启后才展开下方次数配额。",
+            "description": "关闭时澄明度不足会自动取消并返回大厅，不影响后续日常队列；开启后才可配置使用次数。",
             "default_case": "No",
             "cases": [
                 {
@@ -248,6 +246,25 @@
                     }
                 }
             }
+        },
+        "EventStageBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗与编队（高级）",
+            "description": "默认保持当前阵容并优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "EventStageFormationMode",
+                        "EventStagePreferNativeAuto",
+                        "EventStageLeaderSkill"
+                    ]
+                }
+            ]
         },
         "EventStageFormationMode": {
             "type": "select",
@@ -342,7 +359,7 @@
         },
         "EventStagePreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
+            "label": "优先使用游戏自带自动战斗",
             "default_case": "Yes",
             "cases": [
                 {
@@ -388,78 +405,6 @@
                         "EventStageFarmBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "EventStageBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "EventStageMinCost"
-                    ],
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "EventStageMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出",
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出",
-                    "pipeline_override": {
-                        "EventStageFarmBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

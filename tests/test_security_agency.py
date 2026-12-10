@@ -465,11 +465,11 @@ class SecurityAgencyLogicTest(unittest.TestCase):
                         else:
                             self.assertIn(opt_val, valid_cases, msg=f"preset {preset['name']}:{opt_name}={opt_val}")
 
-        # Experimental / atomic tasks live in experimental group.
-        for exp_task in ("StorySkip", "AutoTeamFormation", "AutoBattle", "SyncCardTemplates"):
+        # Experimental / assistant tasks live in experimental group.
+        for exp_task in ("StorySkip", "AutoTeamFormation", "AutoBattle", "MainlineAdvance", "AssistMonitor"):
             self.assertEqual(tasks_by_name[exp_task]["group"], ["experimental"])
 
-        # All 8 self-developed pipelines have 0 raw Click actions.
+        # All self-developed pipelines have 0 raw Click actions.
         self_dev_pipes = (
             "assets/resource/base/pipeline/assist/assist_monitor.json",
             "assets/resource/base/pipeline/combat/battle_autoplay.json",
@@ -478,7 +478,8 @@ class SecurityAgencyLogicTest(unittest.TestCase):
             "assets/resource/base/pipeline/combat/regional_combat.json",
             "assets/resource/base/pipeline/combat/security_agency.json",
             "assets/resource/base/pipeline/combat/team_formation.json",
-            "assets/resource/base/pipeline/daily/daily_routine.json",
+            "assets/resource/base/pipeline/daily/daily_prep.json",
+            "assets/resource/base/pipeline/daily/daily_claim.json",
             "assets/resource/base/pipeline/mainline/mainline_advance.json",
             "assets/resource/base/pipeline/story/story_skip.json",
         )
@@ -499,38 +500,65 @@ class SecurityAgencyLogicTest(unittest.TestCase):
         ):
             self.assertNotIn("小红帽", json_path.read_text(encoding="utf-8"), msg=f"Personal role found in {json_path}")
 
-        # Unified combat/formation option schema across the 4 combat-capable tasks.
+        # Unified folded combat/formation option schema and removal of unfinished Weighted mode.
         for task_name, prefix in (
             ("SecurityAgency", "Security"),
             ("RegionalCombat", "RegionalCombat"),
             ("CalculationRecording", "CalculationRecording"),
             ("MainlineAdvance", "Mainline"),
-            ("AssistMonitor", "AssistMonitor"),
-            ("AutoBattle", "AutoBattle"),
+            ("CoopAssault", "Coop"),
+            ("EventStageFarm", "EventStage"),
         ):
             opt_defs = options_by_task[task_name]
             top_opts = set(tasks_by_name[task_name]["option"])
+            self.assertNotIn(f"{prefix}BattlePlayMode", opt_defs)
+            self.assertNotIn(f"{prefix}PlayMode", opt_defs)
+            self.assertNotIn(f"{prefix}MinCost", opt_defs)
+
+            adv_key = f"{prefix}BattleAdvanced"
+            self.assertIn(adv_key, top_opts)
+            adv_def = opt_defs[adv_key]
+            self.assertEqual(adv_def["type"], "switch")
+            self.assertEqual(adv_def["default_case"], "No")
+            adv_cases = {c["name"]: c for c in adv_def["cases"]}
+            self.assertEqual(
+                adv_cases["Yes"].get("option"),
+                [f"{prefix}FormationMode", f"{prefix}PreferNativeAuto", f"{prefix}LeaderSkill"],
+            )
+
             for kind in ("PreferNativeAuto", "LeaderSkill"):
-                opt_def = opt_defs[f"{prefix}{kind}"]
+                opt_key = f"{prefix}{kind}"
+                self.assertNotIn(opt_key, top_opts)
+                opt_def = opt_defs[opt_key]
                 self.assertEqual(opt_def["type"], "switch")
                 self.assertEqual([c["name"] for c in opt_def["cases"]], ["Yes", "No"])
 
-            play_mode_key = f"{prefix}BattlePlayMode" if f"{prefix}BattlePlayMode" in opt_defs else f"{prefix}PlayMode"
-            if play_mode_key in opt_defs:
-                play_cases = {c["name"]: c for c in opt_defs[play_mode_key]["cases"]}
-                min_cost_key = f"{prefix}MinCost"
-                self.assertNotIn(min_cost_key, top_opts)
-                self.assertEqual(play_cases["Weighted"].get("option"), [min_cost_key])
+            form_key = f"{prefix}FormationMode"
+            roles_key = f"{prefix}FormationRoles"
+            self.assertNotIn(form_key, top_opts)
+            self.assertNotIn(roles_key, top_opts)
+            form_cases = {c["name"]: c for c in opt_defs[form_key]["cases"]}
+            self.assertEqual(opt_defs[form_key]["default_case"], "Off")
+            self.assertIn(roles_key, form_cases["EmptyOnly"].get("option") or ())
+            self.assertIn(roles_key, form_cases["Strict"].get("option") or ())
+            self.assertEqual(opt_defs[roles_key]["inputs"][0]["default"], "")
 
-            if task_name != "AutoBattle":
-                form_key = f"{prefix}FormationMode" if f"{prefix}FormationMode" in opt_defs else f"{prefix}Formation"
-                roles_key = f"{prefix}FormationRoles"
-                self.assertNotIn(roles_key, top_opts)
-                form_cases = {c["name"]: c for c in opt_defs[form_key]["cases"]}
-                self.assertEqual(opt_defs[form_key]["default_case"], "Off")
-                self.assertIn(roles_key, form_cases["EmptyOnly"].get("option") or ())
-                self.assertIn(roles_key, form_cases["Strict"].get("option") or ())
-                self.assertEqual(opt_defs[roles_key]["inputs"][0]["default"], "")
+        assist_opts = options_by_task["AssistMonitor"]
+        self.assertNotIn("AssistMonitorPlayMode", assist_opts)
+        self.assertNotIn("AssistMonitorMinCost", assist_opts)
+        assist_battle_cases = {c["name"]: c for c in assist_opts["AssistMonitorBattle"]["cases"]}
+        self.assertEqual(assist_battle_cases["Yes"].get("option"), ["AssistMonitorBattleAdvanced"])
+        assist_adv_cases = {c["name"]: c for c in assist_opts["AssistMonitorBattleAdvanced"]["cases"]}
+        self.assertEqual(assist_opts["AssistMonitorBattleAdvanced"]["default_case"], "No")
+        self.assertEqual(assist_adv_cases["Yes"].get("option"), ["AssistMonitorPreferNativeAuto", "AssistMonitorLeaderSkill"])
+
+        auto_battle_opts = options_by_task["AutoBattle"]
+        self.assertNotIn("AutoBattlePlayMode", auto_battle_opts)
+        self.assertNotIn("AutoBattleMinCost", auto_battle_opts)
+        for kind in ("PreferNativeAuto", "LeaderSkill"):
+            opt_def = auto_battle_opts[f"AutoBattle{kind}"]
+            self.assertEqual(opt_def["type"], "switch")
+            self.assertEqual([c["name"] for c in opt_def["cases"]], ["Yes", "No"])
 
     def test_bounty_ocr_parsers_and_filters(self) -> None:
         self.assertEqual(canonicalize_bounty_city_name("7号自由港 "), "7号自由港")

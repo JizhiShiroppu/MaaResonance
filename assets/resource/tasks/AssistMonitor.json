@@ -2,11 +2,11 @@
     "task": [
         {
             "name": "AssistMonitor",
-            "label": "辅助循环守护（开关版）",
+            "label": "半自动辅助守护",
             "entry": "AssistMonitorLoop",
-            "description": "长期循环扫描屏幕，按开启的独立开关自动处理剧情跳过、编队选人、战斗出牌与结算；未命中时静默守望，不干扰手动操作，完全解耦于启动与跑商流程。",
+            "description": "手动游玩时的常驻小助手：持续识别画面，按开启的开关自动跳过剧情、补齐编队、接管战斗与跳过结算，不干扰正常手动点击。",
             "group": [
-                "assist"
+                "experimental"
             ],
             "resource": [
                 "official"
@@ -184,9 +184,7 @@
                 {
                     "name": "Yes",
                     "option": [
-                        "AssistMonitorPreferNativeAuto",
-                        "AssistMonitorPlayMode",
-                        "AssistMonitorLeaderSkill"
+                        "AssistMonitorBattleAdvanced"
                     ],
                     "pipeline_override": {
                         "AssistBranchBattle": {
@@ -204,42 +202,28 @@
                 }
             ]
         },
-        "AssistMonitorPlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "default_case": "FastRush",
+        "AssistMonitorBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗策略（高级）",
+            "description": "默认优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
             "cases": [
                 {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "AssistBranchBattleOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
+                    "name": "No"
                 },
                 {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
+                    "name": "Yes",
                     "option": [
-                        "AssistMonitorMinCost"
-                    ],
-                    "pipeline_override": {
-                        "AssistBranchBattleOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
+                        "AssistMonitorPreferNativeAuto",
+                        "AssistMonitorLeaderSkill"
+                    ]
                 }
             ]
         },
         "AssistMonitorPreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
-            "description": "支持原生自动的关卡仅点击开启并静默等待；关闭则会主动关掉原生自动改由手牌识别出牌。",
+            "label": "优先使用游戏自带自动战斗",
+            "description": "支持自带自动的关卡开启游戏自动战斗并等待；关闭则会主动关闭游戏自动改由手牌出牌。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -320,46 +304,6 @@
                         "AssistBranchBattleOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "AssistMonitorMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出（有牌即出）",
-                    "pipeline_override": {
-                        "AssistBranchBattleOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "AssistBranchBattleOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出（蓄费）",
-                    "pipeline_override": {
-                        "AssistBranchBattleOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "MainlineAdvance",
-            "label": "主线自动推进（实验性）",
+            "label": "主线自动推进（实验性 · 仅模拟器）",
             "entry": "MainlineAdvanceLoop",
-            "description": "实验性功能，仅支持安卓模拟器（ADB）：自动识别城内主线任务标记、进站或启程导航、串联剧情跳过、自动编队、主线战斗与战后结算。禁原生自动的关卡当前仅使用「快斩随机甩牌」兜底，不保证高难通关；识别到作战失败（作战失败/挑战失败/重新挑战）将自动停止任务；暂未覆盖制作类/非城市对话支线。",
+            "description": "实验性功能，仅支持安卓模拟器：自动追踪城内主线标记与跨城导航，串联剧情跳过、战斗与结算；禁自动关卡用自动出牌兜底，战败自动停止（暂不支持制作类或野外支线）。",
             "group": [
                 "experimental"
             ],
@@ -17,17 +17,15 @@
             "option": [
                 "MainlineUseClarityMedicine",
                 "MainlineStoryChoice",
-                "MainlineFormationMode",
-                "MainlinePreferNativeAuto",
-                "MainlineLeaderSkill"
+                "MainlineBattleAdvanced"
             ]
         }
     ],
     "option": {
         "MainlineUseClarityMedicine": {
             "type": "switch",
-            "label": "使用体力药/桦石",
-            "description": "开启后可设置各类体力药和桦石的使用次数。每轮最多使用 8 次桦石。",
+            "label": "澄明度不足时使用体力药/桦石",
+            "description": "开启后可设置各类体力药和桦石的使用次数，每轮最多使用 8 次桦石。",
             "default_case": "No",
             "cases": [
                 {
@@ -146,6 +144,25 @@
                 }
             ]
         },
+        "MainlineBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗与编队（高级）",
+            "description": "默认保持当前阵容并优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "MainlineFormationMode",
+                        "MainlinePreferNativeAuto",
+                        "MainlineLeaderSkill"
+                    ]
+                }
+            ]
+        },
         "MainlineFormationMode": {
             "type": "select",
             "label": "编队自动选人",
@@ -240,8 +257,8 @@
         },
         "MainlinePreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
-            "description": "开启后，普通关优先开启游戏原生自动并静默等待；主线禁自动关卡无缝接管手牌。关闭后始终使用手牌出牌。",
+            "label": "优先使用游戏自带自动战斗",
+            "description": "开启后，普通关优先开启游戏自带自动战斗并静默等待；禁自动关卡自动接管手牌。关闭后始终手牌出牌。",
             "default_case": "Yes",
             "cases": [
                 {

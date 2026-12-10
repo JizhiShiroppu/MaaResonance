@@ -27,7 +27,6 @@ from agent import clarity_recovery_action
 import coop_assault_action
 import daily_routine_action
 import event_stage_farm_action
-import event_story_daily_action
 import guarded_click_action
 import island_plan_action
 import mainline_quest_action

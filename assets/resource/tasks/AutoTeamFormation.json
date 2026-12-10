@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "AutoTeamFormation",
-            "label": "自动编队（快速选人）",
+            "label": "自动编队",
             "entry": "AutoTeamFormationStart",
-            "description": "在编队界面点击“快速编队”，按指定角色名单自动识别并调整上阵成员（保留剧情锁定角色）。",
+            "description": "在编队界面按你填写的角色优先级自动选人上阵（会保留剧情锁定角色）。",
             "group": [
                 "experimental"
             ],

@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "LaunchGame",
-            "label": "启动游戏",
+            "label": "启动游戏（跑商专用 · 仅模拟器）",
             "entry": "LaunchGameStart",
-            "description": "在安卓模拟器中打开游戏，并尝试进入主界面。",
+            "description": "仅用于安卓模拟器：启动游戏并恢复到可操作画面（含行车中或战斗中恢复），配合跑商预设使用。日常任务请使用「开始唤醒（进大厅）」。",
             "group": [
                 "system"
             ],

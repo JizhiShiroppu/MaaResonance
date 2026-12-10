@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "AutoShop",
-            "label": "自动商店采购（周期）",
+            "label": "自动商店采购",
             "entry": "AutoShopStart",
-            "description": "按 UID + 刷新周期（05:00 日/周/月）自动执行三层商店优先级采购：① 黑月总部商店（铁盟币，可选采购券，硬屏蔽桦石）；② 赴命商店（仅周期限购，默认仅紫章）；③ 商会里程点数兑换（仅本周/本月限购，非城市站点安全跳过）。每项均做商品名/货币/保留余额二次核验。",
+            "description": "按刷新周期自动采购黑月总部商店、赴命商店和商会里程兑换；所有商店均按货币保留底线核验，绝不消耗桦石，也不碰账号总限购项。",
             "group": [
                 "daily"
             ],
@@ -28,13 +28,13 @@
     "option": {
         "AutoShopScheduleMode": {
             "type": "select",
-            "label": "周期触发与防重复策略",
-            "description": "默认按 UID 在 config/auto_shop_state.json 自动计算并记录下次运行时间（05:00 日/周/月重置；改动清单会自动重查）。选择「立即运行」可跳过冷却直接检查全部分店。",
+            "label": "重复运行策略",
+            "description": "默认按账号自动记录日/周/月刷新时间，跳过本周期已买过的分店（修改购买清单后会自动重查）。",
             "default_case": "Smart",
             "cases": [
                 {
                     "name": "Smart",
-                    "label": "按 UID 自动记录下次运行时间（推荐）",
+                    "label": "智能跳过已买过的周期（推荐）",
                     "pipeline_override": {
                         "AutoShopOptScheduleMode": {
                             "attach": {
@@ -45,7 +45,7 @@
                 },
                 {
                     "name": "ForceRun",
-                    "label": "立即运行（忽略本周期缓存强制检查）",
+                    "label": "每次都强制检查",
                     "pipeline_override": {
                         "AutoShopOptScheduleMode": {
                             "attach": {
@@ -59,7 +59,7 @@
         "AutoShopBlackMoonHqEnabled": {
             "type": "switch",
             "label": "① 启用黑月总部商店采购",
-            "description": "进入「商城 -> 总部商店」，按优先级购买清单商品（严格屏蔽所有桦石消耗项）。",
+            "description": "进入「商城 -> 总部商店」，按优先级购买清单商品（绝不消耗桦石）。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -67,6 +67,7 @@
                     "option": [
                         "AutoShopHqGoldItems",
                         "AutoShopHqGoldConfig",
+                        "AutoShopHqGoldExtraEnabled",
                         "AutoShopHqTicketEnabled"
                     ],
                     "pipeline_override": {
@@ -92,7 +93,7 @@
         "AutoShopHqGoldItems": {
             "type": "checkbox",
             "label": "黑月总部 · 铁盟币购买清单（按从上到下优先级）",
-            "description": "直接勾选要买的周期商品（已按推荐优先级排序，触及保留线时自动优先保住靠前的高优项；硬屏蔽桦石项）。",
+            "description": "直接勾选要买的周期商品（已按推荐优先级排序，触及保留线时自动优先保住靠前的高优项）。",
             "default_case": [
                 "hq_gold_01",
                 "hq_gold_02",
@@ -249,8 +250,8 @@
         },
         "AutoShopHqGoldConfig": {
             "type": "input",
-            "label": "黑月总部 · 铁盟币保留线与限购/补充规则",
-            "description": "补充框平时留空即可。支持 *N 原地限购（例：提神棒棒糖:周*3，按原勾选优先级只买到第3个）、^ 显式置顶（例：^进货采买书:周）或填新增商品（逗号分隔）。",
+            "label": "黑月总部 · 铁盟币保留线",
+            "description": "账面铁盟币低于此数额时停止购买，优先保住下方本金。",
             "inputs": [
                 {
                     "name": "hq_gold_reserve",
@@ -259,20 +260,50 @@
                     "pipeline_type": "int",
                     "verify": "^(0|[1-9]\\d*)$",
                     "pattern_msg": "请输入大于等于 0 的非负整数。"
-                },
-                {
-                    "name": "hq_gold_extra",
-                    "label": "单品限量 / ^置顶 / 新增商品（选填）",
-                    "default": "",
-                    "pipeline_type": "string"
                 }
             ],
             "pipeline_override": {
                 "AutoShopOptHqGoldConfig": {
                     "attach": {
                         "hq_gold_reserve": "{hq_gold_reserve}",
-                        "hq_gold_extra": "{hq_gold_extra}",
                         "hq_gold_ui_configured": true
+                    }
+                }
+            }
+        },
+        "AutoShopHqGoldExtraEnabled": {
+            "type": "switch",
+            "label": "高级购买规则（选填）",
+            "description": "一般无需开启。需要限制单品买几个、手动调顺序或补充未列出的商品时再打开。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "AutoShopHqGoldExtra"
+                    ]
+                }
+            ]
+        },
+        "AutoShopHqGoldExtra": {
+            "type": "input",
+            "label": "铁盟币单品限购 / 调整顺序 / 新增商品",
+            "description": "多个规则用逗号隔开。例如：「提神棒棒糖:周*3」表示限买 3 个，「^进货采买书:周」表示最优先买。",
+            "inputs": [
+                {
+                    "name": "hq_gold_extra",
+                    "label": "规则内容",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "AutoShopOptHqGoldExtra": {
+                    "attach": {
+                        "hq_gold_extra": "{hq_gold_extra}"
                     }
                 }
             }
@@ -297,7 +328,8 @@
                     "name": "Yes",
                     "option": [
                         "AutoShopHqTicketItems",
-                        "AutoShopHqTicketConfig"
+                        "AutoShopHqTicketConfig",
+                        "AutoShopHqTicketExtraEnabled"
                     ],
                     "pipeline_override": {
                         "AutoShopOptHqTicketEnabled": {
@@ -385,8 +417,8 @@
         },
         "AutoShopHqTicketConfig": {
             "type": "input",
-            "label": "黑月总部 · 采购券保留线与限购/补充规则",
-            "description": "设置采购券最低保留数量；补充框支持 *N 原地限购（例：星云物质(8钛):月*50）、^ 显式置顶或未列出的采购券商品（逗号分隔）。",
+            "label": "黑月总部 · 采购券保留线",
+            "description": "设置黑月采购券最低保留数量，低于此数额时停止兑换。",
             "inputs": [
                 {
                     "name": "hq_ticket_reserve",
@@ -395,20 +427,50 @@
                     "pipeline_type": "int",
                     "verify": "^(0|[1-9]\\d*)$",
                     "pattern_msg": "请输入大于等于 0 的非负整数。"
-                },
-                {
-                    "name": "hq_ticket_extra",
-                    "label": "单品限量 / ^置顶 / 新增商品（选填）",
-                    "default": "",
-                    "pipeline_type": "string"
                 }
             ],
             "pipeline_override": {
                 "AutoShopOptHqTicketConfig": {
                     "attach": {
                         "hq_ticket_reserve": "{hq_ticket_reserve}",
-                        "hq_ticket_extra": "{hq_ticket_extra}",
                         "hq_ticket_ui_configured": true
+                    }
+                }
+            }
+        },
+        "AutoShopHqTicketExtraEnabled": {
+            "type": "switch",
+            "label": "高级购买规则（选填）",
+            "description": "一般无需开启。需要限制单品数量、调整顺序或补充其他采购券商品时再打开。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "AutoShopHqTicketExtra"
+                    ]
+                }
+            ]
+        },
+        "AutoShopHqTicketExtra": {
+            "type": "input",
+            "label": "采购券单品限购 / 调整顺序 / 新增商品",
+            "description": "多个规则用逗号隔开。例如：「星云物质(8钛):月*50」表示限买 50 个，「^拉普拉斯协议:月」表示最优先买。",
+            "inputs": [
+                {
+                    "name": "hq_ticket_extra",
+                    "label": "规则内容",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "AutoShopOptHqTicketExtra": {
+                    "attach": {
+                        "hq_ticket_extra": "{hq_ticket_extra}"
                     }
                 }
             }
@@ -416,7 +478,7 @@
         "AutoShopFumingEnabled": {
             "type": "switch",
             "label": "② 启用赴命商店采购（铁安局）",
-            "description": "进入「商城 -> 赴命商店」，仅扫描带「当日/本周/本月」周期限购项，自动跳过账号限购及无上限项。",
+            "description": "进入「商城 -> 赴命商店」，仅扫描日/周/月周期限购商品，自动跳过账号限购及无限购项。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -424,6 +486,7 @@
                     "option": [
                         "AutoShopFumingItems",
                         "AutoShopFumingConfig",
+                        "AutoShopFumingExtraEnabled",
                         "AutoShopFumingAllowGoldMedal"
                     ],
                     "pipeline_override": {
@@ -614,8 +677,8 @@
         },
         "AutoShopFumingConfig": {
             "type": "input",
-            "label": "赴命商店 · 紫章保留线与限购/补充规则",
-            "description": "设置蓝带紫章保留线；补充框支持 *N 限制单次数量（例：星云物质(4钛):日*3）、^ 显式置顶或新增周期商品（逗号分隔）。",
+            "label": "赴命商店 · 紫章保留线",
+            "description": "设置蓝带紫章（赴命奖章）最低保留数量，低于此数额时停止兑换。",
             "inputs": [
                 {
                     "name": "fuming_purple_reserve",
@@ -624,20 +687,50 @@
                     "pipeline_type": "int",
                     "verify": "^(0|[1-9]\\d*)$",
                     "pattern_msg": "请输入大于等于 0 的非负整数。"
-                },
-                {
-                    "name": "fuming_extra",
-                    "label": "单品限量 / ^置顶 / 新增商品（选填）",
-                    "default": "",
-                    "pipeline_type": "string"
                 }
             ],
             "pipeline_override": {
                 "AutoShopOptFumingConfig": {
                     "attach": {
                         "fuming_purple_reserve": "{fuming_purple_reserve}",
-                        "fuming_extra": "{fuming_extra}",
                         "fuming_ui_configured": true
+                    }
+                }
+            }
+        },
+        "AutoShopFumingExtraEnabled": {
+            "type": "switch",
+            "label": "高级购买规则（选填）",
+            "description": "一般无需开启。需要限制单品数量、调整顺序或补充其他周期商品时再打开。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "AutoShopFumingExtra"
+                    ]
+                }
+            ]
+        },
+        "AutoShopFumingExtra": {
+            "type": "input",
+            "label": "赴命商店单品限购 / 调整顺序 / 新增商品",
+            "description": "多个规则用逗号隔开。例如：「星云物质(4钛):日*3」表示限买 3 个，「^进货采买书:周」表示最优先买。",
+            "inputs": [
+                {
+                    "name": "fuming_extra",
+                    "label": "规则内容",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "AutoShopOptFumingExtra": {
+                    "attach": {
+                        "fuming_extra": "{fuming_extra}"
                     }
                 }
             }
@@ -673,14 +766,15 @@
         "AutoShopChamberEnabled": {
             "type": "switch",
             "label": "③ 启用商会 · 里程点数兑换",
-            "description": "从当前停靠城市进入「商会 -> 里程点数兑换」，仅兑换本周/本月周期项（严禁碰账号总次数胶卷/扩建/协议）；若列车当前停靠非城市站点则安全跳过。",
+            "description": "从当前停靠城市进入「商会 -> 里程点数兑换」，仅兑换本周/本月周期项（不碰账号限购的胶卷/扩建/协议）；停靠非城市站点时自动跳过。",
             "default_case": "Yes",
             "cases": [
                 {
                     "name": "Yes",
                     "option": [
                         "AutoShopChamberItems",
-                        "AutoShopChamberConfig"
+                        "AutoShopChamberConfig",
+                        "AutoShopChamberExtraEnabled"
                     ],
                     "pipeline_override": {
                         "AutoShopOptChamberEnabled": {
@@ -705,7 +799,7 @@
         "AutoShopChamberItems": {
             "type": "checkbox",
             "label": "商会 · 里程点数兑换清单（按从上到下优先级）",
-            "description": "仅包含本周/本月周期限购项（严禁碰账号总次数胶卷/扩建/协议）；按推荐优先级排列。",
+            "description": "仅包含本周/本月周期限购项（不含账号限购的胶卷/扩建/协议）；按推荐优先级排列。",
             "default_case": [
                 "chamber_01",
                 "chamber_02"
@@ -792,8 +886,8 @@
         },
         "AutoShopChamberConfig": {
             "type": "input",
-            "label": "商会 · 里程点数保留线与限购/补充规则",
-            "description": "设置里程点数保留线；补充框支持 *N 限制单次数量（例：进货采买书:周*2）、^ 显式置顶或新增周期商品（逗号分隔）。",
+            "label": "商会 · 里程点数保留线",
+            "description": "设置里程点数最低保留数量，低于此数额时停止兑换。",
             "inputs": [
                 {
                     "name": "chamber_reserve",
@@ -802,20 +896,50 @@
                     "pipeline_type": "int",
                     "verify": "^(0|[1-9]\\d*)$",
                     "pattern_msg": "请输入大于等于 0 的非负整数。"
-                },
-                {
-                    "name": "chamber_extra",
-                    "label": "单品限量 / ^置顶 / 新增商品（选填）",
-                    "default": "",
-                    "pipeline_type": "string"
                 }
             ],
             "pipeline_override": {
                 "AutoShopOptChamberConfig": {
                     "attach": {
                         "chamber_reserve": "{chamber_reserve}",
-                        "chamber_extra": "{chamber_extra}",
                         "chamber_ui_configured": true
+                    }
+                }
+            }
+        },
+        "AutoShopChamberExtraEnabled": {
+            "type": "switch",
+            "label": "高级购买规则（选填）",
+            "description": "一般无需开启。需要限制单品数量、调整顺序或补充其他周期商品时再打开。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "AutoShopChamberExtra"
+                    ]
+                }
+            ]
+        },
+        "AutoShopChamberExtra": {
+            "type": "input",
+            "label": "商会单品限购 / 调整顺序 / 新增商品",
+            "description": "多个规则用逗号隔开。例如：「进货采买书:周*2」表示限买 2 个，「^广告投放券:周」表示最优先买。",
+            "inputs": [
+                {
+                    "name": "chamber_extra",
+                    "label": "规则内容",
+                    "default": "",
+                    "pipeline_type": "string"
+                }
+            ],
+            "pipeline_override": {
+                "AutoShopOptChamberExtra": {
+                    "attach": {
+                        "chamber_extra": "{chamber_extra}"
                     }
                 }
             }

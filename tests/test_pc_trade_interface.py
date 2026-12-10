@@ -47,19 +47,16 @@ class PcTradeInterfaceTest(unittest.TestCase):
             "AutoShop",
             "CoopAssault",
             "EventStageFarm",
-            "EventStoryDaily",
             "DailyClaim",
             "AssistMonitor",
             "SecurityAgency",
             "RegionalCombat",
             "CalculationRecording",
-            "DailyRoutine",
             "PrisonPlanScan",
             "IslandPlanScan",
             "AutoBattle",
             "AutoTeamFormation",
             "StorySkip",
-            "SyncCardTemplates",
         }
         pc_controllers = ("Win32", "Win32BackgroundWindowPos", "Win32BackgroundCursorPos")
         available = {ctrl: {t["name"] for t in tasks if ctrl in t["controller"]} for ctrl in ("ADB", *pc_controllers)}

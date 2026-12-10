@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "CalculationRecording",
-            "label": "虚演刻录自动作战",
+            "label": "虚演刻录自动推关",
             "entry": "CalculationRecordingLoop",
-            "description": "自动从列车大厅经「活动中心 -> 常规活动 -> 虚演刻录 -> 前往虚演空间」进入（也可直接停在虚演刻录界面），默认扫描已解锁 Boss 并优先攻克敌方等级较低的未满 100% 关卡；打赢但未达成 S 级评级时自动跳过该 Boss，支持敌方等级上限避让、限次推关与门票耗尽安全结束。",
+            "description": "自动从大厅进入「活动中心 -> 常规活动 -> 虚演刻录 -> 前往虚演空间」（暂不含右侧深度演算），优先挑战低等级未满 100% 目标；未达 S 级自动跳过，门票用完或战败自动停止。",
             "group": [
                 "combat"
             ],
@@ -22,10 +22,7 @@
                 "CalculationRecordingScope",
                 "CalculationRecordingMaxEnemyLevel",
                 "CalculationRecordingMaxRuns",
-                "CalculationRecordingFormationMode",
-                "CalculationRecordingBattlePlayMode",
-                "CalculationRecordingPreferNativeAuto",
-                "CalculationRecordingLeaderSkill"
+                "CalculationRecordingBattleAdvanced"
             ]
         }
     ],
@@ -287,6 +284,25 @@
                 }
             }
         },
+        "CalculationRecordingBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗与编队（高级）",
+            "description": "默认保持当前阵容并优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "CalculationRecordingFormationMode",
+                        "CalculationRecordingPreferNativeAuto",
+                        "CalculationRecordingLeaderSkill"
+                    ]
+                }
+            ]
+        },
         "CalculationRecordingFormationMode": {
             "type": "select",
             "label": "编队自动选人",
@@ -369,43 +385,10 @@
                 }
             }
         },
-        "CalculationRecordingBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "description": "当关卡原生自动未开启或不可用时接管手牌。",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "CalculationRecordingBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "CalculationRecordingMinCost"
-                    ],
-                    "pipeline_override": {
-                        "CalculationRecordingBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "CalculationRecordingPreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
-            "description": "开启后，支持原生自动的关卡将自动开启游戏原生自动并等待结束；关闭则改由手牌识别出牌。",
+            "label": "优先使用游戏自带自动战斗",
+            "description": "开启后，支持自带自动的关卡将自动开启游戏自动并等待结束；关闭则改由手牌出牌。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -452,46 +435,6 @@
                         "CalculationRecordingBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "CalculationRecordingMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出（有牌即出）",
-                    "pipeline_override": {
-                        "CalculationRecordingBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "CalculationRecordingBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出（蓄费）",
-                    "pipeline_override": {
-                        "CalculationRecordingBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

@@ -33,7 +33,12 @@
     "AutoShopOptHqGoldConfig": {
         "action": "DoNothing",
         "attach": {
-            "hq_gold_reserve": 3000000,
+            "hq_gold_reserve": 3000000
+        }
+    },
+    "AutoShopOptHqGoldExtra": {
+        "action": "DoNothing",
+        "attach": {
             "hq_gold_extra": ""
         }
     },
@@ -50,7 +55,12 @@
     "AutoShopOptHqTicketConfig": {
         "action": "DoNothing",
         "attach": {
-            "hq_ticket_reserve": 0,
+            "hq_ticket_reserve": 0
+        }
+    },
+    "AutoShopOptHqTicketExtra": {
+        "action": "DoNothing",
+        "attach": {
             "hq_ticket_extra": ""
         }
     },
@@ -67,7 +77,12 @@
     "AutoShopOptFumingConfig": {
         "action": "DoNothing",
         "attach": {
-            "fuming_purple_reserve": 2000,
+            "fuming_purple_reserve": 2000
+        }
+    },
+    "AutoShopOptFumingExtra": {
+        "action": "DoNothing",
+        "attach": {
             "fuming_extra": ""
         }
     },
@@ -90,7 +105,12 @@
     "AutoShopOptChamberConfig": {
         "action": "DoNothing",
         "attach": {
-            "chamber_reserve": 1000,
+            "chamber_reserve": 1000
+        }
+    },
+    "AutoShopOptChamberExtra": {
+        "action": "DoNothing",
+        "attach": {
             "chamber_extra": ""
         }
     },

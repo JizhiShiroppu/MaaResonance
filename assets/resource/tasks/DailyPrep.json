@@ -4,7 +4,7 @@
             "name": "DailyPrep",
             "label": "日常前置收菜",
             "entry": "DailyPrepStart",
-            "description": "一键日常前置：邮箱一键领取、派遣委托收菜与再次委托、好友名片支援金币、限时活动自动签到（涵盖启程签到、开启箱庭签到等限时模板）、商城无垠补给周卡领取、营收排行榜全部玩家点赞 3 次。",
+            "description": "自动领取邮箱、收发派遣委托、领取好友支援金币、完成限时活动签到、领取已购无垠补给周卡，并在营收排行榜点赞 3 次。",
             "group": [
                 "daily"
             ],
@@ -31,7 +31,7 @@
         "DailyPrepMailEnabled": {
             "type": "switch",
             "label": "邮箱一键领取",
-            "description": "进入邮箱点击右下角「一键领取」（不碰「删除已读」）。",
+            "description": "进入邮箱点击「一键领取」（不会删除邮件）。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -55,7 +55,7 @@
         "DailyPrepDispatchEnabled": {
             "type": "switch",
             "label": "派遣委托收菜",
-            "description": "先收菜再续派，打关期间同步计时。不会点击「立即完成」或「召回」。",
+            "description": "领取已完成委托奖励（不会点击「立即完成」或「召回」）。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -109,8 +109,8 @@
         },
         "DailyPrepFriendSupportEnabled": {
             "type": "switch",
-            "label": "好友名片支援金币奖励",
-            "description": "打开好友/名片界面并自动领取助战金币气泡（信用收支）。",
+            "label": "领取好友支援金币",
+            "description": "进入好友名片界面，自动领取助战金币奖励。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -133,8 +133,8 @@
         },
         "DailyPrepEventCheckinEnabled": {
             "type": "switch",
-            "label": "限时活动自动签到",
-            "description": "进入「活动 -> 限时活动」，自动扫描并领取所有「*签到」活动（涵盖启程签到横卡、开启箱庭签到等竖条与同类限时模板）。",
+            "label": "限时活动签到",
+            "description": "进入「活动 -> 限时活动」，自动扫描并领取当前所有限时签到活动奖励。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -157,8 +157,8 @@
         },
         "DailyPrepEternalSupplyEnabled": {
             "type": "switch",
-            "label": "无垠补给每日领取（已购周卡）",
-            "description": "进入「商城 -> 无垠补给」，若已购买 7 日周卡且存在可领取项则自动点击橙色「领取」，未购买或已领完直接跳过。",
+            "label": "领取无垠补给（周卡）",
+            "description": "已购买无垠补给周卡且有可领取项时自动领取，未购买或已领完直接跳过。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -181,8 +181,8 @@
         },
         "DailyPrepRevenueLikeEnabled": {
             "type": "switch",
-            "label": "营收排行榜点赞 3 次",
-            "description": "进入营收排行榜并切换至「全部玩家」，点赞至每日 3/3 上限。",
+            "label": "营收排行榜点赞",
+            "description": "进入营收排行榜并切到「全部玩家」，点赞至每日 3/3 上限。",
             "default_case": "Yes",
             "cases": [
                 {

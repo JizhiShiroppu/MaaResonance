@@ -4,7 +4,7 @@
             "name": "StorySkip",
             "label": "跳过剧情",
             "entry": "StorySkipStart",
-            "description": "在剧情演出界面自动点击右上角“跳过”，并在遇到对话分支选项或确认弹窗时自动推进，直到退出剧情。",
+            "description": "在剧情界面自动点击右上角「跳过」，并在遇到对话选项或确认弹窗时自动推进，直到剧情结束。",
             "group": [
                 "experimental"
             ],

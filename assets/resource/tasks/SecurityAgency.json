@@ -2,9 +2,9 @@
     "task": [
         {
             "name": "SecurityAgency",
-            "label": "铁安局自动作战（悬赏 / 驱逐）",
+            "label": "铁安局自动作战",
             "entry": "SecurityAgencyLoop",
-            "description": "默认执行「每日悬赏」：从列车大厅经「作战终端 -> 铁安局 -> 悬赏任务」全城扫描并优先刷取掉「赴命奖章 + 自观测胶卷」的强敌悬赏（可按星级、城市与敌方等级筛选，战后自动逮捕可逮捕囚犯）；也可切换为新号开荒用的「远程清驱逐 100%」或「本地刷声望」。",
+            "description": "默认执行「每日悬赏」：全城扫描并优先打掉落「赴命奖章 + 自观测胶卷」的强敌悬赏（战后自动逮捕囚犯）；也可切换为新号开荒用的「远程清驱逐 100%」或「本地刷声望」。",
             "group": [
                 "daily",
                 "combat"
@@ -22,10 +22,7 @@
                 "SecurityRunMode",
                 "SecurityAutoEnterTerminal",
                 "SecurityUseClarityMedicine",
-                "SecurityFormationMode",
-                "SecurityBattlePlayMode",
-                "SecurityPreferNativeAuto",
-                "SecurityLeaderSkill"
+                "SecurityBattleAdvanced"
             ]
         }
     ],
@@ -41,7 +38,7 @@
                     "label": "每日悬赏（日常推荐，默认仅打强敌）",
                     "option": [
                         "SecurityBountyFilter",
-                        "SecurityBountyCities",
+                        "SecurityBountyCityScope",
                         "SecurityBountyMaxEnemyLevel",
                         "SecurityBountyMaxRuns",
                         "SecurityBountyArrestMode",
@@ -215,6 +212,25 @@
                             }
                         }
                     }
+                }
+            ]
+        },
+        "SecurityBountyCityScope": {
+            "type": "select",
+            "label": "扫描城市范围",
+            "description": "默认扫描全部 8 座城市；如需省体力或定向刷特定阵营装备箱，可切为自定义。",
+            "default_case": "AllCities",
+            "cases": [
+                {
+                    "name": "AllCities",
+                    "label": "全部 8 座城市（推荐）"
+                },
+                {
+                    "name": "Custom",
+                    "label": "自定义选择城市",
+                    "option": [
+                        "SecurityBountyCities"
+                    ]
                 }
             ]
         },
@@ -647,8 +663,8 @@
         },
         "SecurityUseClarityMedicine": {
             "type": "switch",
-            "label": "使用体力药/桦石",
-            "description": "开启后才会显示下方使用次数。每日悬赏关闭时若澄明度不足将安全返回大厅不卡死日常队列。",
+            "label": "澄明度不足时使用体力药/桦石",
+            "description": "开启后才可设置使用次数；每日悬赏关闭时若澄明度不足会安全返回大厅，不影响后续日常队列。",
             "default_case": "No",
             "cases": [
                 {
@@ -734,6 +750,25 @@
                     }
                 }
             }
+        },
+        "SecurityBattleAdvanced": {
+            "type": "switch",
+            "label": "自定义战斗与编队（高级）",
+            "description": "默认保持当前阵容并优先开启游戏自带自动战斗；遇到禁用自动的关卡自动出牌并释放队长技。一般无需开启。",
+            "default_case": "No",
+            "cases": [
+                {
+                    "name": "No"
+                },
+                {
+                    "name": "Yes",
+                    "option": [
+                        "SecurityFormationMode",
+                        "SecurityPreferNativeAuto",
+                        "SecurityLeaderSkill"
+                    ]
+                }
+            ]
         },
         "SecurityFormationMode": {
             "type": "select",
@@ -827,43 +862,10 @@
                 }
             }
         },
-        "SecurityBattlePlayMode": {
-            "type": "select",
-            "label": "手牌出牌模式",
-            "description": "当关卡原生自动未开启或不可用时接管手牌。",
-            "default_case": "FastRush",
-            "cases": [
-                {
-                    "name": "FastRush",
-                    "label": "快斩模式（大招就绪秒放 + 随机极速甩牌）",
-                    "pipeline_override": {
-                        "SecurityAgencyBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "fast_rush"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Weighted",
-                    "label": "权重模式（实验原型·尚未完善，几乎不可用）",
-                    "option": [
-                        "SecurityMinCost"
-                    ],
-                    "pipeline_override": {
-                        "SecurityAgencyBattleAutoOptPlayMode": {
-                            "attach": {
-                                "play_mode": "weighted"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
         "SecurityPreferNativeAuto": {
             "type": "switch",
-            "label": "优先启用原生自动战斗",
-            "description": "开启后，支持原生自动的关卡将自动开启游戏原生自动并等待结束；关闭则改由手牌识别出牌。",
+            "label": "优先使用游戏自带自动战斗",
+            "description": "开启后，支持自带自动的关卡将自动开启游戏自动并等待结束；关闭则改由手牌出牌。",
             "default_case": "Yes",
             "cases": [
                 {
@@ -910,46 +912,6 @@
                         "SecurityAgencyBattleAutoOptLeaderSkill": {
                             "attach": {
                                 "prefer_leader_skill": false
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "SecurityMinCost": {
-            "type": "select",
-            "label": "权重模式最低费用门槛",
-            "default_case": "Cost2",
-            "cases": [
-                {
-                    "name": "Cost0",
-                    "label": "0 费起出（有牌即出）",
-                    "pipeline_override": {
-                        "SecurityAgencyBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 0
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost2",
-                    "label": "2 费起出（推荐）",
-                    "pipeline_override": {
-                        "SecurityAgencyBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 2
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "Cost4",
-                    "label": "4 费起出（蓄费）",
-                    "pipeline_override": {
-                        "SecurityAgencyBattleAutoOptMinCost": {
-                            "attach": {
-                                "min_cost_to_play": 4
                             }
                         }
                     }

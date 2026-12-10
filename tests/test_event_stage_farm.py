@@ -90,7 +90,7 @@ class EventStageFarmLogicTest(unittest.TestCase):
                     self.assertEqual(pipeline[name + "Loop"]["on_error"], [recovery])
                     self.assertLessEqual(pipeline[name + "Loop"]["timeout"], 180000)
 
-            recovery_node = json.loads((daily / "daily_routine.json").read_text(encoding="utf-8"))[recovery]
+            recovery_node = json.loads((daily / "daily_prep.json").read_text(encoding="utf-8"))[recovery]
             self.assertFalse(recovery_node.get("next"))
             self.assertFalse(recovery_node.get("on_error"))
             argv = SimpleNamespace(node_name=recovery)

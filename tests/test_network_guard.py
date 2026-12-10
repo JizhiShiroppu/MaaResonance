@@ -617,7 +617,6 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
             ("assets/resource/base/pipeline/assist/assist_monitor.json", "AssistMonitorLoop"),
             ("assets/resource/base/pipeline/daily/coop_assault.json", "CoopAssaultLoop"),
             ("assets/resource/base/pipeline/daily/event_stage_farm.json", "EventStageFarmLoop"),
-            ("assets/resource/base/pipeline/daily/event_story_daily.json", "EventStoryDailyLoop"),
             ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryStart"),
             ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryPostRestartStart"),
             ("assets/resource/base/pipeline/business/common/state_recovery.json", "StateRecoveryObserveAfterStep001"),
@@ -679,7 +678,6 @@ class NetworkGuardIntegrationTest(unittest.TestCase):
             "assert res.get_node_data('CommonNetworkGuardConfig') is not None; "
             "assert res.get_node_data('CoopAssaultAfterRestartReenter') is not None; "
             "assert res.get_node_data('EventStageFarmAfterRestartReenter') is not None; "
-            "assert res.get_node_data('EventStoryDailyAfterRestartReenter') is not None; "
             "assert res.get_node_data('ManualTwoCityBusinessAfterRestartTravelCheck') is not None; "
             "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverBuy') is not None; "
             "assert res.get_node_data('ManualTwoCityBusinessAfterRestartRecoverSell') is not None; "
