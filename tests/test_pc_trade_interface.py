@@ -106,8 +106,9 @@ class PcTradeInterfaceTest(unittest.TestCase):
         )
         prison_daily = next(t for t in all_in_one["task"] if t["name"] == "PrisonPlanScan")
         self.assertEqual(prison_daily["option"]["PrisonPlanExecMode"], "ExecuteSafeAuto")
-        self.assertEqual(prison_daily["option"]["PrisonPlanAutoOpenReport"], "No")
-        self.assertEqual(prison_daily["option"]["PrisonPlanDebugExport"], "LogAndBundle")
+        self.assertEqual(prison_daily["option"]["PrisonPlanAutoScope"], "FullSafe")
+        self.assertNotIn("PrisonPlanAutoOpenReport", prison_daily["option"])
+        self.assertNotIn("PrisonPlanDebugExport", prison_daily["option"])
 
         island_daily = next(t for t in all_in_one["task"] if t["name"] == "IslandPlanScan")
         self.assertEqual(island_daily["option"]["IslandPlanExecMode"], "ExecuteSafeAuto")

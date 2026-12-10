@@ -103,7 +103,7 @@ class PrisonRuntimeConfig:
     allow_huashi_motors: bool = False
     allow_huashi_warehouse: bool = False
     player_level: int = 71
-    auto_open_report: bool = True
+    auto_open_report: bool = False
     prod_duration_pref: str = "8h"
     raw_worker_mode: str = "balanced"
     warehouse_batch_cap: int = 2
@@ -174,7 +174,7 @@ def resolve_prison_runtime_config(params: Mapping[str, Any] | None) -> PrisonRun
     allow_huashi_motors = _safe_bool(raw.get("allow_huashi_motors"), False)
     allow_huashi_warehouse = _safe_bool(raw.get("allow_huashi_warehouse"), False)
     player_level = _safe_int(raw.get("player_level"), 71, minimum=1)
-    auto_open_report = _safe_bool(raw.get("auto_open_report"), True)
+    auto_open_report = _safe_bool(raw.get("auto_open_report"), False)
 
     raw_dur = str(raw.get("prod_duration_pref") or "8h").strip().lower()
     prod_duration_pref = raw_dur if raw_dur in VALID_PROD_DURATION_PREFS else "8h"

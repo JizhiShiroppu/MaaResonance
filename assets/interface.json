@@ -107,6 +107,10 @@
             "label": "战斗"
         },
         {
+            "name": "management",
+            "label": "经营玩法"
+        },
+        {
             "name": "daily",
             "label": "日常"
         },
@@ -320,9 +324,7 @@
                     "option": {
                         "PrisonPlanExecMode": "ExecuteSafeAuto",
                         "PrisonPlanAutoScope": "FullSafe",
-                        "PrisonPlanReserveCoins": "Reserve15M",
-                        "PrisonPlanAutoOpenReport": "No",
-                        "PrisonPlanDebugExport": "LogAndBundle"
+                        "PrisonPlanReserveCoins": "Reserve15M"
                     }
                 },
                 {
@@ -464,8 +466,8 @@
         },
         {
             "name": "prison-plan-scan",
-            "label": "整顿中心（监狱）自动（实验型）",
-            "description": "整顿中心（监狱）专属自动管家（支持抽屉远程打开，亦可并入一键自动日常）：先扫描整顿等级、建筑、双仓、商店工票与黑月订单，再在铁盟币保留底线、零桦石像素护栏与 1/6/16/26/36/46 阶梯锁保护下安全自动执行 14 项细分动作，并自动生成 HTML 看板与 config/planning/logs/ 脱敏排错压缩包。",
+            "label": "整顿中心（监狱）自动（实验性）",
+            "description": "整顿中心自动管家（支持远程进入或加入一键日常）：自动领奖、扩容仓库、办理入住、补足保证金、原料与车间生产、交付黑月订单、升级建筑与兑换配方/道具，全程遵守铁盟币底线，绝不消耗桦石。",
             "task": [
                 {
                     "name": "PrisonPlanScan",

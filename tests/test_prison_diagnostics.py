@@ -41,6 +41,7 @@ class PrisonDiagnosticsTests(unittest.TestCase):
         self.assertEqual(default_cfg.raw_worker_mode, "balanced")
         self.assertEqual(default_cfg.warehouse_batch_cap, 2)
         self.assertEqual(default_cfg.core_upgrade_cap, 3)
+        self.assertFalse(default_cfg.auto_open_report)
         self.assertEqual(default_cfg.diag_export_mode, "bundle")
 
         custom_cfg = resolve_prison_runtime_config(

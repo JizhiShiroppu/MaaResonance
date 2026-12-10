@@ -4,7 +4,7 @@
         "action": "Custom",
         "custom_action": "prison_plan_scan_run",
         "focus": {
-            "Node.Action.Starting": "【整顿中心（实验型）】正在扫描实况并按安全护栏自动处理做什么/买什么/造什么..."
+            "Node.Action.Starting": "【整顿中心（实验性）】正在扫描现状并按安全护栏自动处理..."
         },
         "next": [
             "PrisonPlanComplete"
@@ -65,7 +65,7 @@
     "PrisonPlanOptAutoOpenReport": {
         "action": "DoNothing",
         "attach": {
-            "auto_open_report": true
+            "auto_open_report": false
         }
     },
     "PrisonPlanOptProdDuration": {
@@ -102,7 +102,7 @@
         "recognition": "DirectHit",
         "action": "DoNothing",
         "focus": {
-            "Node.Action.Succeeded": "【整顿中心（实验型）】任务已完成（全程受零桦石与铁盟币底线护栏保护）。"
+            "Node.Action.Succeeded": "【整顿中心（实验性）】任务已完成（全程遵守铁盟币底线，未消耗桦石）。"
         }
     }
 }

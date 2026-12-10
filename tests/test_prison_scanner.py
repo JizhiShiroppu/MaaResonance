@@ -1240,8 +1240,23 @@ class PrisonPlanIntegrationTests(unittest.TestCase):
         self.assertIn("resource/tasks/PrisonPlanScan.json", iface_cfg["import"])
         preset_map = {p["name"]: p for p in iface_cfg["preset"]}
         self.assertIn("prison-plan-scan", preset_map)
-        self.assertEqual(preset_map["prison-plan-scan"]["label"], "整顿中心（监狱）自动（实验型）")
-        self.assertEqual(task_cfg["task"][0]["label"], "整顿中心（监狱）自动（实验型）")
+        self.assertEqual(preset_map["prison-plan-scan"]["label"], "整顿中心（监狱）自动（实验性）")
+        self.assertEqual(task_cfg["task"][0]["label"], "整顿中心（监狱）自动（实验性）")
+        self.assertEqual(task_cfg["task"][0]["group"], ["daily", "management"])
+        self.assertEqual(
+            task_cfg["task"][0]["option"],
+            [
+                "PrisonPlanExecMode",
+                "PrisonPlanReserveCoins",
+                "PrisonPlanPlayerLevel",
+                "PrisonPlanAdvancedSettings",
+            ],
+        )
+        self.assertEqual(task_cfg["option"]["PrisonPlanAutoOpenReport"]["default_case"], "No")
+        self.assertEqual(task_cfg["option"]["PrisonPlanAdvancedSettings"]["default_case"], "No")
+        adv_yes = {c["name"]: c for c in task_cfg["option"]["PrisonPlanAdvancedSettings"]["cases"]}["Yes"]
+        self.assertIn("PrisonPlanAutoOpenReport", adv_yes["option"])
+        self.assertIn("PrisonPlanProdDuration", adv_yes["option"])
         daily_tasks = {t["name"]: t for t in preset_map["daily-all-in-one"]["task"]}
         self.assertIn("PrisonPlanScan", daily_tasks)
         self.assertFalse(bool(daily_tasks["PrisonPlanScan"]["enabled"]))
